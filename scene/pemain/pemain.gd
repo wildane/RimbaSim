@@ -18,7 +18,7 @@ signal inventori_berubah()
 const HAD_INVENTORI := 8
 ## Kedudukan dan sudut asas senjata di tangan kanan watak.
 const SUDUT_SENJATA_ASAS := Vector3(-20.0, 0.0, 0.0)
-const KEDUDUKAN_SENJATA_ASAS := Vector3(0.52, 0.72, -0.1)
+const KEDUDUKAN_SENJATA_ASAS := Vector3(0.226, 0.49, -0.02)
 ## Pangsi bergerak ke depan (-Z tempatan) semasa ayun penuh, ikut arah hadapan
 ## watak. Kayu lebih pendek, jadi pangsi bergerak lebih jauh.
 const KEDUDUKAN_SERANG_PEDANG := Vector3(0.30, 0.95, -0.55)
@@ -93,21 +93,25 @@ var _masa_langkah := 0.0
 var _lengan_kanan_asas := Vector3.ZERO
 
 ## Watak ringkas: badan, kaki, kasut, lengan, leher dan kepala berbingkai
-## anak patung. Tinggi penuh 1.35 m dari tapak kaki. Badan (pusat pinggul) di
-## 0.67 m; badan 0.47 m ke 0.87 m, leher 0.87 m ke 0.93 m, kepala sfera 0.42 m
-## dari 0.93 m ke 1.35 m. Semua guna mesh asas Godot dan tiada tulang.
+## anak patung. Tinggi penuh 1.33 m dari tapak kaki. Badan (pusat pinggul) di
+## 0.66 m; badan 0.47 m ke 0.85 m, leher 0.85 m ke 0.91 m, kepala sfera 0.42 m
+## dari 0.91 m ke 1.33 m. Semua guna mesh asas Godot dan tiada tulang.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
-## Badan: bahu 0.34 m lebar, 0.22 m dalam, pinggul mengecil ke 0.26 m.
+## Badan: bahu 0.38 m lebar, 0.22 m dalam, pinggul mengecil ke 0.29 m.
 const BADAN_PINGGUL := 0.47
-const BADAN_BAHU := 0.87
+const BADAN_BAHU := 0.85
 ## Kaki: kapsul 0.44 m (0.07 m ke 0.51 m), jarak pusat 0.20 m.
-const KAKI_JARAK := 0.10
+const KAKI_JARAK := 0.075
 const KAKI_TINGGI := 0.44
 const KAKI_JEJARI := 0.075
 ## Lengan: bahu 0.83 m, kapsul 0.34 m, tangan sfera 0.06 m.
-const LENGAN_JARAK := 0.16
+const LENGAN_JARAK := 0.19
 const LENGAN_TINGGI := 0.34
 const LENGAN_JEJARI := 0.055
+## Lengan tergantung ke bawah, hanya 6 darjah keluar dari badan.
+const LENGAN_SUDUT := 6.0
+## Kaki bengkok sedikit ke depan supaya tidak kaku.
+const KAKI_BENGKOK := 2.0
 
 ## Leher silinder 0.08 m diameter antara badan dan kepala.
 const LEHER_TINGGI := 0.06
@@ -115,7 +119,7 @@ const LEHER_JEJARI := 0.04
 const KEPALA_LEBAR := 0.36
 const KEPALA_TINGGI := 0.42
 const KEPALA_DALAM := 0.38
-const KEPALA_KEDUDUKAN := Vector3(0.0, 0.47, 0.0)
+const KEPALA_KEDUDUKAN := Vector3(0.0, 0.46, 0.0)
 ## Warna kulit kosong pada kepala, disampel daripada face_01.png.
 const WARNA_KULIT := Color8(251, 245, 230)
 ## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.26 m dan separuh
@@ -130,20 +134,17 @@ const RAMBUT_ANJAK := 0.113
 const WARNA_RAMBUT := Color8(232, 160, 92)
 ## Baju: warna biru utama #2A7BC8 dan kawasan unjuran 0.34 x 0.44 m.
 const WARNA_BAJU := Color8(42, 123, 200)
-const BAJU_LEBAR := 0.17
-const BAJU_TINGGI := 0.22
 ## Seluar: warna zaitun gelap #4A4230 jika PNG seluar tiada.
 const WARNA_SELUAR := Color8(74, 66, 48)
 const BAJU_SAIZ := 0.5
 const BAJU_Z := -0.115
 ## Busur dipegang di tangan kiri: pangsi di sisi kiri dekat tangan.
-const KEDUDUKAN_BUSUR := Vector3(-0.16, 0.50, -0.02)
+const KEDUDUKAN_BUSUR := Vector3(-0.226, 0.49, -0.02)
 
 ## Pilihan PNG setiap watak. NPC memilih sendiri dalam npc.gd.
 @export var indeks_muka := 0
 @export var indeks_rambut := 0
 @export var indeks_baju := 0
-@export var indeks_seluar := 0
 ## Warna darab untuk rambut. Putih = warna asal PNG.
 @export var warna_rambut := Color(1.0, 1.0, 1.0)
 ## Warna darab untuk baju. Putih = warna asal PNG baju.
@@ -422,7 +423,7 @@ func _ayun_senjata() -> void:
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
 			Vector3(-42.0, -22.0, -12.0), 0.10)
 		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
-			_letak_senjata(Vector3(0.52, 0.80, -0.04)), 0.10)
+			_letak_senjata(Vector3(0.28, 0.62, -0.05)), 0.10)
 		# Fasa 2: pangsi ke depan, senjata swing ke bawah dan ke depan.
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
 			SUDUT_SERANG, 0.14)
@@ -599,16 +600,10 @@ func _buat_tubuh() -> void:
 		bahan_unjur.set_shader_parameter("tex", tekstur_baju)
 		bahan_unjur.set_shader_parameter("warna_baju", WARNA_BAJU)
 		bahan_unjur.set_shader_parameter("warna", rona_baju)
-		bahan_unjur.set_shader_parameter("lebar", BAJU_LEBAR)
-		bahan_unjur.set_shader_parameter("tinggi", BAJU_TINGGI)
 		bentuk.set_surface_override_material(0, bahan_unjur)
-	# Seluar: warna pejal daripada purata PNG seluar.
-	var warna_seluar := WARNA_SELUAR
-	var purata_seluar := Bahagian.warna_purata(
-		Bahagian.muat_tekstur(Bahagian.laluan(Bahagian.SELUAR, indeks_seluar)))
-	if purata_seluar.a > 0.0:
-		warna_seluar = purata_seluar
-	var bahan_seluar := _bahan_warna(warna_seluar.srgb_to_linear())
+	# Seluar: warna pejal zaitun gelap yang sepadan dengan PNG seluar.
+	var bahan_seluar := _bahan_warna(WARNA_SELUAR.srgb_to_linear())
+	bahan_seluar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# Lengan guna warna pejal yang sama dengan warna_baju baju.
 	var bahan_baju_semua := _bahan_warna((WARNA_BAJU * rona_baju).srgb_to_linear())
 	bahan_baju_semua.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -620,10 +615,21 @@ func _buat_tubuh() -> void:
 		bahan_baju_semua, bahan_kulit)
 	_lengan_kanan = _buat_lengan(badan, "LenganKanan", LENGAN_JARAK,
 		bahan_baju_semua, bahan_kulit)
-	# Halakan lengan kanan ke pemegang senjata supaya tangan duduk pada gagang.
-	var arah_tangan := (_letak_senjata(KEDUDUKAN_SENJATA_ASAS) - _lengan_kanan.position).normalized()
-	_lengan_kanan.quaternion = Quaternion(Vector3.DOWN, arah_tangan)
+	# Kedua-dua lengan tergantung ke bawah, sedikit keluar dari badan.
+	_lengan_kiri.rotation_degrees = Vector3(0.0, 0.0, -LENGAN_SUDUT)
+	_lengan_kanan.rotation_degrees = Vector3(0.0, 0.0, LENGAN_SUDUT)
 	_lengan_kanan_asas = _lengan_kanan.rotation_degrees
+	# Sfera kecil di bahu supaya hujung badan tidak lurus tajam.
+	for sisi in [-1.0, 1.0]:
+		var sfera_bahu := SphereMesh.new()
+		sfera_bahu.radius = 0.07
+		sfera_bahu.height = 0.14
+		var bahu := MeshInstance3D.new()
+		bahu.name = "BahuKiri" if sisi < 0.0 else "BahuKanan"
+		bahu.mesh = sfera_bahu
+		bahu.position = Vector3(sisi * 0.17, 0.17, 0.0)
+		bahu.material_override = bahan_baju_semua
+		badan.add_child(bahu)
 	_buat_leher(badan, bahan_kulit)
 
 
@@ -634,6 +640,7 @@ func _buat_kaki(ibu: Node3D, nama: String, x: float,
 	var pangsi := Node3D.new()
 	pangsi.name = nama
 	pangsi.position = Vector3(x, BADAN_PINGGUL - _letak_badan.y, 0.0)
+	pangsi.rotation_degrees.x = KAKI_BENGKOK
 	ibu.add_child(pangsi)
 	var kapsul := CapsuleMesh.new()
 	kapsul.radius = KAKI_JEJARI
@@ -643,16 +650,16 @@ func _buat_kaki(ibu: Node3D, nama: String, x: float,
 	var kaki := MeshInstance3D.new()
 	kaki.name = "KapsulKaki"
 	kaki.mesh = kapsul
-	# Kapsul 0.44 m: 0.07 m di atas kasut hingga 0.51 m dalam badan.
-	kaki.position = Vector3(0.0, -0.18, 0.0)
+	# Kapsul 0.44 m: 0.06 m di atas kasut hingga 0.50 m dalam badan.
+	kaki.position = Vector3(0.0, -0.19, 0.0)
 	kaki.material_override = bahan_seluar
 	pangsi.add_child(kaki)
 	var kotak := BoxMesh.new()
-	kotak.size = Vector3(0.14, 0.07, 0.20)
+	kotak.size = Vector3(0.12, 0.06, 0.16)
 	var kasut := MeshInstance3D.new()
 	kasut.name = "Kasut"
 	kasut.mesh = kotak
-	kasut.position = Vector3(0.0, -0.435, -0.03)
+	kasut.position = Vector3(0.0, -0.44, 0.0)
 	kasut.material_override = bahan_kasut
 	pangsi.add_child(kasut)
 	return pangsi
@@ -677,9 +684,23 @@ func _buat_lengan(ibu: Node3D, nama: String, x: float,
 	lengan.position = Vector3(0.0, -LENGAN_TINGGI * 0.5, 0.0)
 	lengan.material_override = bahan_lengan
 	pangsi.add_child(lengan)
+	# Lengan baju pendek di bahagian atas lengan, warna baju. Silinder dipakai
+	# kerana kapsul tidak boleh lebih lebar daripada panjangnya.
+	var silinder_baju := CylinderMesh.new()
+	silinder_baju.top_radius = 0.075
+	silinder_baju.bottom_radius = 0.075
+	silinder_baju.height = 0.12
+	silinder_baju.radial_segments = 12
+	silinder_baju.rings = 1
+	var lengan_baju := MeshInstance3D.new()
+	lengan_baju.name = "LenganBaju"
+	lengan_baju.mesh = silinder_baju
+	lengan_baju.position = Vector3(0.0, -0.06, 0.0)
+	lengan_baju.material_override = bahan_lengan
+	pangsi.add_child(lengan_baju)
 	var sfera := SphereMesh.new()
-	sfera.radius = 0.03
-	sfera.height = 0.06
+	sfera.radius = 0.035
+	sfera.height = 0.07
 	var tangan := MeshInstance3D.new()
 	tangan.name = "Tangan"
 	tangan.mesh = sfera
@@ -715,16 +736,16 @@ func _kemas_goyang(delta: float) -> void:
 	if _masa_langkah > 0.0:
 		_masa_langkah -= delta
 		var ayun := sin(_fasa_langkah) * 22.0
-		_kaki_kiri.rotation_degrees.x = ayun
-		_kaki_kanan.rotation_degrees.x = -ayun
+		_kaki_kiri.rotation_degrees.x = KAKI_BENGKOK + ayun
+		_kaki_kanan.rotation_degrees.x = KAKI_BENGKOK - ayun
 		# Lengan kiri tidak bergoyang bila memegang busur: busur pegang tangan.
 		if _lengan_kiri != null and not _genggam_busur():
 			_lengan_kiri.rotation_degrees.x = -ayun * 0.6
 		return
 	_kaki_kiri.rotation_degrees.x = move_toward(
-		_kaki_kiri.rotation_degrees.x, 0.0, 120.0 * delta)
+		_kaki_kiri.rotation_degrees.x, KAKI_BENGKOK, 120.0 * delta)
 	_kaki_kanan.rotation_degrees.x = move_toward(
-		_kaki_kanan.rotation_degrees.x, 0.0, 120.0 * delta)
+		_kaki_kanan.rotation_degrees.x, KAKI_BENGKOK, 120.0 * delta)
 	if _lengan_kiri != null:
 		_lengan_kiri.rotation_degrees.x = move_toward(
 			_lengan_kiri.rotation_degrees.x, 0.0, 120.0 * delta)
