@@ -1,18 +1,18 @@
 extends Node3D
 ## Kawalan sentuh gaya Kenshi untuk iPhone.
-## - Tap pada tanah: pemain berjalan ke titik itu.
+## - Tap pada watak: pilih watak itu (cincin tanda berpindah).
+## - Tap pada tanah: watak yang dipilih berjalan ke titik itu.
 ## - Seret satu jari: pusing kamera (yaw, dan cerun terhad).
 ## - Cubit dua jari: zoom masuk dan keluar.
 ## Tap dibezakan daripada seret melalui jarak gerak jari: lebih daripada
 ## `had_gerak_tap` piksel dianggap seret kamera, bukan tap.
 
-@onready var _pemain: Node3D = get_node_or_null("../Pemain")
 @onready var _kamera: Camera3D = get_node_or_null("../Kamera")
 
 @export var jarak_awal := 6.0
 @export var jarak_min := 3.0
 @export var jarak_maks := 10.0
-## Cerun kamera dalam darjah. Negatif = kamera di atas pemain.
+## Cerun kamera dalam darjah. Negatif = kamera di atas watak.
 @export var cerun_awal := -32.0
 @export var cerun_min := -60.0
 @export var cerun_maks := -15.0
@@ -20,16 +20,19 @@ extends Node3D
 ## Jari bergerak lebih daripada ini = seret kamera, bukan tap.
 @export var had_gerak_tap := 12.0
 @export var kelajuan_ikut := 8.0
-## Titik pandang pada pemain (paras badan).
+## Titik pandang pada watak (paras badan).
 @export var tinggi_sasaran := 0.9
 ## Satah tanah untuk tap.
 @export var paras_tanah := 0.0
+## Jejari kotak watak untuk tujuan tap pilih (sedikit lebih besar).
+@export var jejari_pilih := 0.45
 
 var _yaw := 0.0
 var _cerun := 0.0
 var _jarak := 6.0
 var _cerun_min_rad := 0.0
 var _cerun_maks_rad := 0.0
+var _dipilih: Node3D
 
 ## Jari yang sedang menyentuh: indeks -> kedudukan.
 var _jari := {}
@@ -45,7 +48,21 @@ func _ready() -> void:
 	_cerun_maks_rad = deg_to_rad(cerun_maks)
 	_cerun = deg_to_rad(clampf(cerun_awal, cerun_min, cerun_maks))
 	_jarak = clampf(jarak_awal, jarak_min, jarak_maks)
+	var semua := get_tree().get_nodes_in_group("pemain")
+	if not semua.is_empty():
+		_pilih(semua[0] as Node3D)
 	_letak_kamera(1.0)
+
+
+## Pilih satu watak. Hanya watak itu ada cincin tanda.
+func _pilih(watak: Node3D) -> void:
+	if watak == null or watak == _dipilih:
+		return
+	if _dipilih != null and _dipilih.has_method("set_dipilih"):
+		_dipilih.call("set_dipilih", false)
+	_dipilih = watak
+	if _dipilih.has_method("set_dipilih"):
+		_dipilih.call("set_dipilih", true)
 
 
 func _input(event: InputEvent) -> void:
@@ -112,18 +129,49 @@ func _lepas_sentuh(event: InputEventScreenTouch) -> void:
 		_ketuk(event.position)
 
 
-## Tap pada tanah: cari titik pada satah tanah, kemudian suruh pemain jalan.
+## Tap: watak di bawah jari dipilih. Jika tiada watak, watak terpilih jalan.
 func _ketuk(skrin: Vector2) -> void:
-	if _pemain == null or _kamera == null:
+	if _kamera == null:
 		return
 	var asal := _kamera.project_ray_origin(skrin)
 	var arah := _kamera.project_ray_normal(skrin)
+	var watak := _watak_di_bawah_jari(asal, arah)
+	if watak != null:
+		_pilih(watak)
+		return
+
 	var satah := Plane(Vector3.UP, paras_tanah)
 	var titik = satah.intersects_ray(asal, arah)
-	if titik == null:
+	if titik == null or _dipilih == null:
 		return
-	if _pemain.has_method("jalan_ke"):
-		_pemain.call("jalan_ke", titik)
+	if _dipilih.has_method("jalan_ke"):
+		_dipilih.call("jalan_ke", titik)
+
+
+## Cari watak paling hampir dengan sinar kamera. Guna jarak dari sinar ke
+## batang menegak watak, jadi tiada physics body diperlukan.
+func _watak_di_bawah_jari(asal: Vector3, arah: Vector3) -> Node3D:
+	var hujung := asal + arah * 200.0
+	var paling_hampir: Node3D = null
+	var jarak_terbaik := INF
+	for nod in get_tree().get_nodes_in_group("pemain"):
+		var w := nod as Node3D
+		if w == null:
+			continue
+		var bawah := w.global_position
+		var atas := bawah + Vector3(0.0, 1.2, 0.0)
+		var titik := Geometry3D.get_closest_points_between_segments(
+			asal, hujung, bawah, atas)
+		if titik.size() < 2:
+			continue
+		var jarak_sinar := titik[0].distance_to(titik[1])
+		if jarak_sinar > jejari_pilih:
+			continue
+		var jarak_kamera := asal.distance_to(titik[1])
+		if jarak_kamera < jarak_terbaik:
+			jarak_terbaik = jarak_kamera
+			paling_hampir = w
+	return paling_hampir
 
 
 func _jarak_antara_jari() -> float:
@@ -145,8 +193,8 @@ func _letak_kamera(laju: float) -> void:
 	if _kamera == null:
 		return
 	var sasaran := Vector3(0.0, tinggi_sasaran, 0.0)
-	if _pemain != null:
-		sasaran = _pemain.global_position + Vector3(0.0, tinggi_sasaran, 0.0)
+	if _dipilih != null:
+		sasaran = _dipilih.global_position + Vector3(0.0, tinggi_sasaran, 0.0)
 	var mengufuk := cos(_cerun) * _jarak
 	var posisi := sasaran + Vector3(
 		sin(_yaw) * mengufuk, -sin(_cerun) * _jarak, cos(_yaw) * mengufuk)

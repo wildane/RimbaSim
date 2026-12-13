@@ -24,6 +24,20 @@ size = Vector3(0.6, 1.2, 0.4)
 albedo_color = Color(0.2, 0.42, 0.75, 1)
 roughness = 0.7
 
+[sub_resource type="StandardMaterial3D" id="Material_pemain2"]
+albedo_color = Color(0.78, 0.45, 0.18, 1)
+roughness = 0.7
+
+[sub_resource type="TorusMesh" id="TorusMesh_tanda"]
+inner_radius = 0.42
+outer_radius = 0.55
+rings = 16
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="Material_tanda"]
+shading_mode = 0
+albedo_color = Color(1, 0.85, 0.2, 1)
+
 [node name="Main" type="Node3D"]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
@@ -43,13 +57,38 @@ fov = 60.0
 mesh = SubResource("PlaneMesh_tanah")
 surface_material_override/0 = SubResource("Material_tanah")
 
-[node name="Pemain" type="Node3D" parent="."]
+[node name="Watak" type="Node3D" parent="."]
+
+[node name="Pemain" type="Node3D" parent="Watak" groups=["pemain"]]
 script = ExtResource("1_pemain")
 
-[node name="Badan" type="MeshInstance3D" parent="Pemain"]
+[node name="Badan" type="MeshInstance3D" parent="Watak/Pemain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 mesh = SubResource("BoxMesh_pemain")
 surface_material_override/0 = SubResource("Material_pemain")
+
+[node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("TorusMesh_tanda")
+surface_material_override/0 = SubResource("Material_tanda")
+
+[node name="Pemain2" type="Node3D" parent="Watak" groups=["pemain"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, 0)
+script = ExtResource("1_pemain")
+
+[node name="Badan" type="MeshInstance3D" parent="Watak/Pemain2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("BoxMesh_pemain")
+surface_material_override/0 = SubResource("Material_pemain2")
+
+[node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("TorusMesh_tanda")
+surface_material_override/0 = SubResource("Material_tanda")
 
 [node name="Kawalan" type="Node3D" parent="."]
 script = ExtResource("2_kawalan")

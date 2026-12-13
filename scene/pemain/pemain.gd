@@ -1,10 +1,11 @@
 extends Node3D
-## Pemain kotak. Dia berjalan ke titik yang ditap pada tanah, berpusing
+## Watak kotak. Dia berjalan ke titik yang ditap pada tanah, berpusing
 ## menghadap arah gerak, dan berhenti bila hampir sampai.
-## Hadapan pemain ialah -Z.
+## Hadapan watak ialah -Z. Cincin `Tanda` di bawah kaki menunjukkan watak
+## yang sedang dipilih.
 
 @export var kelajuan := 3.0
-## Pemain tidak boleh keluar tanah 30x30, jadi had 14.5 m dari pusat.
+## Watak tidak boleh keluar tanah 30x30, jadi had 14.5 m dari pusat.
 @export var had_tanah := 14.5
 ## Berhenti bila jarak ke titik tinggal sejauh ini (elak bergetar).
 @export var jarak_berhenti := 0.08
@@ -12,6 +13,12 @@ extends Node3D
 
 var _sasaran := Vector3.ZERO
 var _ada_sasaran := false
+var _tanda: Node3D
+
+
+func _ready() -> void:
+	_tanda = get_node_or_null("Tanda") as Node3D
+	set_dipilih(false)
 
 
 ## Mula berjalan ke titik pada tanah. Titik di luar tanah akan diketepikan.
@@ -28,6 +35,12 @@ func berhenti() -> void:
 
 func sedang_jalan() -> bool:
 	return _ada_sasaran
+
+
+## Tunjuk atau sembunyi cincin pilihan.
+func set_dipilih(nilai: bool) -> void:
+	if _tanda != null:
+		_tanda.visible = nilai
 
 
 func _process(delta: float) -> void:
