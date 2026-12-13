@@ -66,6 +66,10 @@ roughness = 0.6
 albedo_color = Color(0.5, 0.5, 0.5, 1)
 roughness = 0.95
 
+[sub_resource type="StandardMaterial3D" id="Material_busur"]
+albedo_color = Color(0.5, 0.34, 0.18, 1)
+roughness = 0.8
+
 [sub_resource type="TorusMesh" id="TorusMesh_tanda"]
 inner_radius = 0.42
 outer_radius = 0.55
@@ -254,6 +258,26 @@ surface_material_override/0 = SubResource("Material_batu")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 pixel_size = 0.004
 text = "STONE"
+font_size = 64
+outline_size = 12
+billboard = 1
+
+[node name="Busur" type="Node3D" parent="Barang" groups=["barang"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 4)
+script = ExtResource("5_barang")
+id = "busur"
+nama = "Bow"
+jenis = "senjata"
+kerosakan = 18.0
+
+[node name="Bentuk" type="MeshInstance3D" parent="Barang/Busur"]
+mesh = SubResource("BoxMesh_barang")
+surface_material_override/0 = SubResource("Material_busur")
+
+[node name="Label" type="Label3D" parent="Barang/Busur"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+pixel_size = 0.004
+text = "BOW"
 font_size = 64
 outline_size = 12
 billboard = 1

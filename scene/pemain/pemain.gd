@@ -55,6 +55,11 @@ const SUDUT_SERANG := Vector3(-130.0, 25.0, 0.0)
 @export var jarak_serang := 1.2
 ## Selang antara dua serangan (saat).
 @export var masa_serang := 1.0
+## Busur: jarak tembak maksimum dan selang antara dua tembakan (saat).
+@export var jarak_tembak_maks := 15.0
+@export var masa_tembak := 0.8
+## Kelajuan anak panah (meter per saat).
+@export var kelajuan_anak_panah := 25.0
 ## Kejar sasaran yang jauh. NPC tidak mengejar, hanya balas bila dekat.
 @export var kejar_sasaran := true
 
@@ -83,6 +88,13 @@ var _badan_asas := Vector3(0.0, 0.6, 0.0)
 const MUKA_JALAN := "res://assets/muka/muka.png"
 const MUKA_SAIZ := 0.34
 const MUKA_KEDUDUKAN := Vector3(0.0, 0.25, -0.33)
+
+const ANAK_PANAH_JALAN := "res://scene/busur/anak_panah.gd"
+## Saiz busur: separuh panjang 0.45 m, lengkok 0.16 m ke depan.
+const BUSUR_SEPARUH := 0.45
+const BUSUR_LENGKOK := 0.16
+const BUSUR_LEBAR := 0.03
+const BUSUR_SEGMEN := 12
 
 # Jejak bilah: riwayat kedudukan hujung senjata, dibina semula setiap frame.
 const JEJAK_BILANGAN := 10
@@ -275,6 +287,17 @@ func _buat_senjata_nampak() -> void:
 func _kemas_senjata_nampak() -> void:
 	if _senjata_nampak == null or _pangsi_senjata == null:
 		return
+	if senjata_dilengkapkan == "busur":
+		_senjata_nampak.mesh = _mesh_busur()
+		_senjata_nampak.material_override = _bahan_busur()
+		_senjata_nampak.position = Vector3.ZERO
+		_panjang_senjata = 0.0
+		_kosongkan_jejak()
+		_senjata_nampak.visible = true
+		_pangsi_senjata.visible = true
+		_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
+		_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
+		return
 	var kotak := BoxMesh.new()
 	var bahan := StandardMaterial3D.new()
 	bahan.roughness = 0.7
@@ -352,6 +375,97 @@ func _ayun_senjata() -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(badan, "rotation_degrees:x", -14.0, 0.15)
 	tween.tween_property(badan, "rotation_degrees:x", 0.0, 0.19)
+
+
+## Lengkok nipis kayu dalam satah XY tempatan, melengkung ke +Z. Hujung atas
+## dan bawah dijarakkan 0.9 m, dengan tali lurus antara kedua hujung.
+func _mesh_busur() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var jalur := PackedVector3Array()
+	for i in BUSUR_SEGMEN + 1:
+		var t := float(i) / float(BUSUR_SEGMEN)
+		var y := lerpf(-BUSUR_SEPARUH, BUSUR_SEPARUH, t)
+		var nisbah := 1.0 - pow(y / BUSUR_SEPARUH, 2.0)
+		var z := BUSUR_LENGKOK * nisbah
+		jalur.append(Vector3(-BUSUR_LEBAR * 0.5, y, z))
+		jalur.append(Vector3(BUSUR_LEBAR * 0.5, y, z))
+	var permukaan := []
+	permukaan.resize(Mesh.ARRAY_MAX)
+	permukaan[Mesh.ARRAY_VERTEX] = jalur
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, permukaan)
+	# Tali busur: jalur nipis lurus dari hujung bawah ke hujung atas.
+	var tali := PackedVector3Array([
+		Vector3(-0.004, -BUSUR_SEPARUH, 0.0),
+		Vector3(0.004, -BUSUR_SEPARUH, 0.0),
+		Vector3(-0.004, BUSUR_SEPARUH, 0.0),
+		Vector3(0.004, BUSUR_SEPARUH, 0.0),
+	])
+	var permukaan_tali := []
+	permukaan_tali.resize(Mesh.ARRAY_MAX)
+	permukaan_tali[Mesh.ARRAY_VERTEX] = tali
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, permukaan_tali)
+	return mesh
+
+
+## Kayu untuk lengkok dan tali kelabu cair. Culling dimatikan supaya jalur
+## nipis kelihatan dari kedua-dua belah.
+func _bahan_busur() -> StandardMaterial3D:
+	var bahan := StandardMaterial3D.new()
+	bahan.albedo_color = Color(0.45, 0.3, 0.16)
+	bahan.roughness = 0.8
+	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return bahan
+
+
+## Watak sedang memegang busur.
+func _genggam_busur() -> bool:
+	return senjata_dilengkapkan == "busur"
+
+
+## Tembak anak panah ke arah sasaran. Busur diangkat ke depan dahulu, kemudian
+## dilepas dan kembali ke tangan.
+func _tembak(sasaran: Node3D) -> void:
+	if sasaran == null or not is_instance_valid(sasaran):
+		return
+	_angkat_busur()
+	var titik := sasaran.global_position + Vector3(0.0, 0.8, 0.0)
+	var asal := global_position + Vector3(0.0, 0.95, 0.0)
+	var arah := (titik - asal).normalized()
+	if arah.length() < 0.001:
+		return
+	var skrip := load(ANAK_PANAH_JALAN) as GDScript
+	if skrip == null:
+		return
+	var anak := skrip.new() as Node3D
+	if anak == null:
+		return
+	var ibu := get_parent()
+	if ibu == null:
+		return
+	ibu.add_child(anak)
+	anak.global_position = asal + arah * 0.6
+	anak.call("sediakan", self, sasaran, arah,
+		kelajuan_anak_panah, kerosakan_semasa())
+
+
+## Busur diangkat ke depan (-Z tempatan) dan dilepas semula dalam 0.3 saat.
+func _angkat_busur() -> void:
+	if _pangsi_senjata == null or not _pangsi_senjata.visible:
+		return
+	if _tween_senjata != null and _tween_senjata.is_valid():
+		_tween_senjata.kill()
+	_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
+	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
+	_tween_senjata = create_tween()
+	_tween_senjata.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween_senjata.tween_property(_pangsi_senjata, "position",
+		_letak_senjata(Vector3(0.22, 0.98, -0.55)), 0.12)
+	_tween_senjata.parallel().tween_property(_pangsi_senjata, "rotation_degrees",
+		Vector3(-90.0, 0.0, 0.0), 0.12)
+	_tween_senjata.tween_property(_pangsi_senjata, "position",
+		_letak_senjata(KEDUDUKAN_SENJATA_ASAS), 0.18)
+	_tween_senjata.parallel().tween_property(_pangsi_senjata, "rotation_degrees",
+		SUDUT_SENJATA_ASAS, 0.18)
 
 
 ## Tukar kedudukan senjata dalam ruang watak kepada ruang Badan.
@@ -615,6 +729,24 @@ func _kemas_serangan(delta: float) -> void:
 	var ke := sasaran.global_position - global_position
 	ke.y = 0.0
 	var jarak := ke.length()
+
+	# Busur: tembak dari jauh sehingga 15 m. Dekat kekal serangan biasa.
+	if _genggam_busur() and jarak > jarak_serang:
+		if jarak <= jarak_tembak_maks:
+			berhenti()
+			_hadap(ke)
+			_baki_serang -= delta
+			if _baki_serang <= 0.0:
+				_baki_serang = masa_tembak
+				_tembak(sasaran)
+			return
+		if kejar_sasaran:
+			_mula_bergerak(sasaran.global_position, false)
+			_langkah(ke, jarak, kelajuan_jalan * delta)
+		else:
+			berhenti()
+			_hadap(ke)
+		return
 
 	if jarak > jarak_serang:
 		if kejar_sasaran:
