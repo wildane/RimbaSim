@@ -71,6 +71,11 @@ var _baki_serang := 0.0
 var _pangsi_senjata: Node3D
 var _senjata_nampak: MeshInstance3D
 var _tween_senjata: Tween
+var _tween_badan: Tween
+## Ofset kedudukan Badan dalam ruang watak (0, 0.6, 0). Senjata anak kepada
+## Badan supaya ia ikut badan berpusing.
+var _letak_badan := Vector3(0.0, 0.6, 0.0)
+var _badan_asas := Vector3(0.0, 0.6, 0.0)
 
 # Jejak bilah: riwayat kedudukan hujung senjata, dibina semula setiap frame.
 const JEJAK_BILANGAN := 10
@@ -238,10 +243,15 @@ func ambil_barang(barang: Node3D) -> void:
 ## Pangsi diletak di luar badan (badan 0.6 lebar, jadi 0.52 dari pusat) supaya
 ## seluruh senjata kelihatan dan pangkalnya dekat tangan.
 func _buat_senjata_nampak() -> void:
+	var badan := get_node_or_null("Badan") as Node3D
+	var ibu: Node3D = badan if badan != null else self
+	if badan != null:
+		_letak_badan = badan.position
+		_badan_asas = badan.position
 	_pangsi_senjata = Node3D.new()
 	_pangsi_senjata.name = "PangsiSenjata"
-	add_child(_pangsi_senjata)
-	_pangsi_senjata.position = KEDUDUKAN_SENJATA_ASAS
+	ibu.add_child(_pangsi_senjata)
+	_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
 	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
 	_pangsi_senjata.visible = false
 
@@ -292,7 +302,7 @@ func _kemas_senjata_nampak() -> void:
 					Color(0.75, 0.86, 1.0, 1.0))
 	_senjata_nampak.visible = true
 	_pangsi_senjata.visible = true
-	_pangsi_senjata.position = KEDUDUKAN_SENJATA_ASAS
+	_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
 	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
 
 
@@ -303,27 +313,28 @@ func _ayun_senjata() -> void:
 	if _pangsi_senjata != null and _pangsi_senjata.visible:
 		if _tween_senjata != null and _tween_senjata.is_valid():
 			_tween_senjata.kill()
-		_pangsi_senjata.position = KEDUDUKAN_SENJATA_ASAS
+		_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
 		_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
 		var sasaran := KEDUDUKAN_SERANG_PEDANG \
 			if senjata_dilengkapkan == "pedang" else KEDUDUKAN_SERANG_KAYU
+		_ayun_badan()
 		_tween_senjata = create_tween()
 		_tween_senjata.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		# Fasa 1: angkat dan tarik sedikit ke belakang, pangsi dekat badan.
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
 			Vector3(-42.0, -22.0, -12.0), 0.10)
 		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
-			Vector3(0.52, 0.80, -0.04), 0.10)
+			_letak_senjata(Vector3(0.52, 0.80, -0.04)), 0.10)
 		# Fasa 2: pangsi ke depan, senjata swing ke bawah dan ke depan.
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
 			SUDUT_SERANG, 0.14)
 		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
-			sasaran, 0.14)
+			_letak_senjata(sasaran), 0.14)
 		# Fasa 3: balik perlahan ke tempat asal.
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
 			SUDUT_SENJATA_ASAS, 0.14)
 		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
-			KEDUDUKAN_SENJATA_ASAS, 0.14)
+			_letak_senjata(KEDUDUKAN_SENJATA_ASAS), 0.14)
 		_mula_jejak()
 		return
 	var badan := get_node_or_null("Badan") as Node3D
@@ -333,6 +344,39 @@ func _ayun_senjata() -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(badan, "rotation_degrees:x", -14.0, 0.15)
 	tween.tween_property(badan, "rotation_degrees:x", 0.0, 0.19)
+
+
+## Tukar kedudukan senjata dalam ruang watak kepada ruang Badan.
+func _letak_senjata(titik: Vector3) -> Vector3:
+	return titik - _letak_badan
+
+
+## Badan berpusing ikut ayunan senjata: sedikit ke belakang, kemudian ke depan
+## ke arah musuh dengan condong dan anjakan kecil, lalu balik. Masa sama dengan
+## ayunan senjata supaya kedua-duanya serentak.
+func _ayun_badan() -> void:
+	var badan := get_node_or_null("Badan") as Node3D
+	if badan == null:
+		return
+	if _tween_badan != null and _tween_badan.is_valid():
+		_tween_badan.kill()
+	badan.rotation_degrees = Vector3.ZERO
+	badan.position = _badan_asas
+	_tween_badan = create_tween()
+	_tween_badan.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Fasa angkat: pusing sedikit ke belakang.
+	_tween_badan.tween_property(badan, "rotation_degrees",
+		Vector3(0.0, -8.0, 0.0), 0.10)
+	_tween_badan.parallel().tween_property(badan, "position",
+		_badan_asas + Vector3(0.0, 0.0, 0.02), 0.10)
+	# Fasa swing: pusing ke arah musuh, condong ke depan, badan ke depan.
+	_tween_badan.tween_property(badan, "rotation_degrees",
+		Vector3(-6.0, 25.0, 0.0), 0.14)
+	_tween_badan.parallel().tween_property(badan, "position",
+		_badan_asas + Vector3(0.0, 0.0, -0.05), 0.14)
+	# Fasa balik: kembali lembut ke arah asal.
+	_tween_badan.tween_property(badan, "rotation_degrees", Vector3.ZERO, 0.14)
+	_tween_badan.parallel().tween_property(badan, "position", _badan_asas, 0.14)
 
 
 ## Mesh jejak bilah. Top level supaya titik dunia boleh dipakai terus.
