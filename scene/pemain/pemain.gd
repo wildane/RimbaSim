@@ -59,6 +59,7 @@ var _tanda: Node3D
 var _sasaran_serang: Node3D
 var _sasaran_ambil: Node3D
 var _baki_serang := 0.0
+var _senjata_nampak: MeshInstance3D
 
 ## Barang yang dibawa: {id, nama, jenis, kerosakan, bilangan}.
 var inventori: Array[Dictionary] = []
@@ -69,6 +70,7 @@ var senjata_dilengkapkan := ""
 func _ready() -> void:
 	kesihatan = kesihatan_maks
 	tenaga = tenaga_maks
+	_buat_senjata_nampak()
 	_tanda = get_node_or_null("Tanda") as Node3D
 	set_dipilih(false)
 	tukar_keadaan(Keadaan.DIAM)
@@ -174,6 +176,7 @@ func lengkapkan_senjata(id: String) -> void:
 	for barang in inventori:
 		if barang["id"] == id and barang["jenis"] == "senjata":
 			senjata_dilengkapkan = id
+			_kemas_senjata_nampak()
 			inventori_berubah.emit()
 			return
 
@@ -202,6 +205,81 @@ func ambil_barang(barang: Node3D) -> void:
 	_sasaran_serang = null
 	_sasaran_ambil = barang
 	_mula_bergerak(barang.global_position, false)
+
+
+## Kotak senjata di sebelah tangan kanan watak. Tiada senjata = tersembunyi.
+func _buat_senjata_nampak() -> void:
+	_senjata_nampak = MeshInstance3D.new()
+	_senjata_nampak.name = "SenjataNampak"
+	_senjata_nampak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(_senjata_nampak)
+	_senjata_nampak.visible = false
+	_senjata_nampak.position = Vector3(0.26, 0.75, -0.05)
+	_senjata_nampak.rotation_degrees.x = -20.0
+	_kemas_senjata_nampak()
+
+
+## Saiz dan warna kotak senjata ikut jenis senjata.
+func _kemas_senjata_nampak() -> void:
+	if _senjata_nampak == null:
+		return
+	var kotak := BoxMesh.new()
+	var bahan := StandardMaterial3D.new()
+	bahan.roughness = 0.7
+	match senjata_dilengkapkan:
+		"kayu":
+			kotak.size = Vector3(0.07, 0.6, 0.07)
+			bahan.albedo_color = Color(0.45, 0.3, 0.16)
+		"pedang":
+			kotak.size = Vector3(0.06, 0.95, 0.06)
+			bahan.albedo_color = Color(0.62, 0.66, 0.72)
+			bahan.metallic = 0.3
+		_:
+			_senjata_nampak.visible = false
+			return
+	_senjata_nampak.mesh = kotak
+	_senjata_nampak.material_override = bahan
+	_senjata_nampak.visible = true
+	_senjata_nampak.rotation_degrees.x = -20.0
+
+
+## Ayun senjata 60 darjah ke depan dan balik. Tanpa senjata, badan bergerak
+## sedikit supaya serangan masih nampak.
+func _ayun_senjata() -> void:
+	if _senjata_nampak != null and _senjata_nampak.visible:
+		var tween := create_tween()
+		tween.tween_property(_senjata_nampak, "rotation_degrees:x", -80.0, 0.12)
+		tween.tween_property(_senjata_nampak, "rotation_degrees:x", -20.0, 0.12)
+		return
+	var badan := get_node_or_null("Badan") as Node3D
+	if badan == null:
+		return
+	var tween := create_tween()
+	tween.tween_property(badan, "rotation_degrees:x", -22.0, 0.12)
+	tween.tween_property(badan, "rotation_degrees:x", 0.0, 0.12)
+
+
+## Nombor kerosakan terapung di atas watak, naik dan hilang dalam 0.8 saat.
+func _nombor_kerosakan(jumlah: float) -> void:
+	var angka := Label3D.new()
+	angka.text = str(roundi(jumlah))
+	angka.font_size = 64
+	angka.pixel_size = 0.008
+	angka.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	angka.no_depth_test = true
+	angka.outline_size = 16
+	# NPC kena serangan: merah. Pemain kena serangan: kuning.
+	angka.modulate = Color(1, 0.35, 0.3) if not boleh_diarah else Color(1, 0.9, 0.3)
+	var ibu := get_parent()
+	if ibu == null:
+		angka.queue_free()
+		return
+	ibu.add_child(angka)
+	angka.global_position = global_position + Vector3(0.0, 1.7, 0.0)
+	var tween := create_tween()
+	tween.tween_property(angka, "position:y", angka.position.y + 0.9, 0.8)
+	tween.parallel().tween_property(angka, "modulate:a", 0.0, 0.8)
+	tween.chain().tween_callback(angka.queue_free)
 
 
 ## Batal arahan serang yang sedang berjalan.
@@ -290,6 +368,7 @@ func _kemas_serangan(delta: float) -> void:
 	_baki_serang -= delta
 	if _baki_serang <= 0.0:
 		_baki_serang = masa_serang
+		_ayun_senjata()
 		if sasaran.has_method("_kena_serangan"):
 			sasaran.call("_kena_serangan", self, kerosakan_semasa())
 
@@ -322,6 +401,7 @@ func _kena_serangan(dari: Node3D, jumlah: float) -> void:
 		return
 	kesihatan = maxf(0.0, kesihatan - jumlah)
 	stat_berubah.emit(kesihatan, tenaga)
+	_nombor_kerosakan(jumlah)
 	_kilat_merah()
 	if not boleh_diarah and dari != null:
 		# NPC bertindak balas: serang balik penyerang selagi dekat.

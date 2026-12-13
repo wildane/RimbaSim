@@ -5,6 +5,8 @@ extends Control
 
 const SAIZ_BUTANG := Vector2(76.0, 44.0)
 const MARGIN := 12.0
+## Ruang atas tambahan supaya UI tidak bertindih Dynamic Island iPhone.
+const MARGIN_ATAS := 80.0
 const LEBAR_PANEL := 320.0
 const TINGGI_KEPALA := 44.0
 const TINGGI_BARIS := 36.0
@@ -30,9 +32,9 @@ func _ready() -> void:
 	add_child(_butang)
 	_butang.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_butang.offset_left = -(SAIZ_BUTANG.x + MARGIN)
-	_butang.offset_top = MARGIN
+	_butang.offset_top = MARGIN_ATAS
 	_butang.offset_right = -MARGIN
-	_butang.offset_bottom = MARGIN + SAIZ_BUTANG.y
+	_butang.offset_bottom = MARGIN_ATAS + SAIZ_BUTANG.y
 	_butang.draw.connect(_lukis_butang)
 	_butang.gui_input.connect(_input_butang)
 
@@ -92,7 +94,7 @@ func _atur_panel() -> void:
 	var baris := maxi(1, _barang().size())
 	var tinggi := TINGGI_KEPALA + baris * TINGGI_BARIS + MARGIN
 	_panel.offset_left = -(LEBAR_PANEL + MARGIN)
-	_panel.offset_top = MARGIN + SAIZ_BUTANG.y + 8.0
+	_panel.offset_top = MARGIN_ATAS + SAIZ_BUTANG.y + 8.0
 	_panel.offset_right = -MARGIN
 	_panel.offset_bottom = _panel.offset_top + tinggi
 	_panel.visible = _terbuka
