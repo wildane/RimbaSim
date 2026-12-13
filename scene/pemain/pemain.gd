@@ -82,12 +82,13 @@ var _tween_badan: Tween
 var _letak_badan := Vector3(0.0, 0.6, 0.0)
 var _badan_asas := Vector3(0.0, 0.6, 0.0)
 
-## Muka PNG kecil pada depan badan. Badan kapsul: jejari 0.3 m, jadi muka
-## diletak sedikit di luar permukaan. Badan di 0.6 m, muka 0.25 m di atasnya
-## bermaksud kira-kira 0.85 m dari tapak kaki.
-const MUKA_JALAN := "res://assets/muka/muka.png"
-const MUKA_SAIZ := 0.34
-const MUKA_KEDUDUKAN := Vector3(0.0, 0.25, -0.33)
+## Muka PNG penuh pada depan badan. Badan kapsul: jejari 0.3 m, tinggi 1.2 m,
+## jadi muka diletak sedikit di luar permukaan depan. Badan di 0.6 m; muka
+## 0.3 m di atasnya bermaksud tengah muka kira-kira 0.9 m dari tapak kaki, dan
+## quad 0.5 m meliputi paras bahu hingga atas kepala.
+const MUKA_JALAN := "res://assets/muka/muka_anime.png"
+const MUKA_SAIZ := 0.5
+const MUKA_KEDUDUKAN := Vector3(0.0, 0.3, -0.335)
 
 const ANAK_PANAH_JALAN := "res://scene/busur/anak_panah.gd"
 ## Saiz busur: separuh panjang 0.45 m, lengkok 0.16 m ke depan.
@@ -511,8 +512,9 @@ func _ayun_badan() -> void:
 	_tween_badan.parallel().tween_property(badan, "position", _badan_asas, 0.14)
 
 
-## Satah muka dengan tekstur PNG lutsinar. Anak kepada Badan supaya muka ikut
-## pusingan dan condong badan. Muka menghala ke hadapan watak (-Z tempatan).
+## Satah muka dengan tekstur PNG anime lutsinar, 1:1 supaya tidak penyek.
+## Anak kepada Badan supaya muka ikut pusingan dan condong badan, dan menghala
+## ke hadapan watak (-Z tempatan), bukan ke kamera.
 func _buat_muka() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null or badan.get_node_or_null("Muka") != null:
@@ -521,15 +523,26 @@ func _buat_muka() -> void:
 	if tekstur == null:
 		push_warning("Muka tidak dimuatkan: " + MUKA_JALAN)
 		return
+	# Tetapan import PNG tidak menyimpan mipmap, jadi mipmap dibina di sini
+	# supaya muka tidak berkelip bila kamera jauh.
+	var imej := tekstur.get_image()
+	if imej != null and not imej.is_empty():
+		if not imej.has_mipmaps():
+			imej.generate_mipmaps()
+		tekstur = ImageTexture.create_from_image(imej)
 	var satah := QuadMesh.new()
 	satah.size = Vector2(MUKA_SAIZ, MUKA_SAIZ)
 	var bahan := StandardMaterial3D.new()
+	# Warna asal PNG dikekalkan: albedo putih, tiada tint.
 	bahan.albedo_texture = tekstur
+	bahan.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	# Alpha scissor: tepi bersih dan tiada masalah susunan pada renderer mobile.
 	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	bahan.alpha_scissor_threshold = 0.25
+	bahan.alpha_scissor_threshold = 0.4
 	# Tanpa lorekan supaya mata dan mulut kekal jelas dari jauh.
 	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bahan.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Mipmap elak kelipan bila kamera jauh; anisotropic kekalkan tepi condong.
+	bahan.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var muka := MeshInstance3D.new()
 	muka.name = "Muka"
