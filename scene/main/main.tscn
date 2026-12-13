@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[sub_resource type="Environment" id="Environment_langit"]
+background_mode = 1
+background_color = Color(0.53, 0.72, 0.93, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.82, 0.92, 1)
+ambient_light_energy = 0.6
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_tanah"]
+size = Vector2(30, 30)
+
+[sub_resource type="StandardMaterial3D" id="Material_tanah"]
+albedo_color = Color(0.3, 0.48, 0.24, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_pemain"]
+size = Vector3(0.6, 1.2, 0.4)
+
+[sub_resource type="StandardMaterial3D" id="Material_pemain"]
+albedo_color = Color(0.2, 0.42, 0.75, 1)
+roughness = 0.7
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_langit")
+
+[node name="Matahari" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, 0.469846, -0.32899, 0, 0.573576, 0.819152, 0.573576, -0.67101, 0.469846, 0, 6, 0)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Kamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.94, 0.342, 0, -0.342, 0.94, 0, 2.2, 4.6)
+current = true
+fov = 60.0
+
+[node name="Tanah" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_tanah")
+surface_material_override/0 = SubResource("Material_tanah")
+
+[node name="Pemain" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("BoxMesh_pemain")
+surface_material_override/0 = SubResource("Material_pemain")
