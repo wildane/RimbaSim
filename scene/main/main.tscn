@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scene/pemain/pemain.gd" id="1_pemain"]
 [ext_resource type="Script" path="res://scene/main/kawalan.gd" id="2_kawalan"]
+[ext_resource type="Script" path="res://scene/main/bar_stat.gd" id="3_bar"]
 
 [sub_resource type="Environment" id="Environment_langit"]
 background_mode = 1
@@ -92,3 +93,13 @@ surface_material_override/0 = SubResource("Material_tanda")
 
 [node name="Kawalan" type="Node3D" parent="."]
 script = ExtResource("2_kawalan")
+
+[node name="AntaraMuka" type="CanvasLayer" parent="."]
+
+[node name="BarStat" type="Control" parent="AntaraMuka"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 176.0
+offset_bottom = 56.0
+mouse_filter = 2
+script = ExtResource("3_bar")

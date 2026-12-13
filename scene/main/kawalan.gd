@@ -11,6 +11,13 @@ extends Node3D
 ## `had_gerak_tap` piksel dianggap seret, bukan tap.
 
 const IKON_PUSING := preload("res://scene/main/ikon_pusing.gd")
+## Masa maksimum antara dua tap supaya dikira tap dua kali (saat).
+const MASA_TAP_DUA := 0.35
+## Jarak maksimum antara dua tap (piksel).
+const JARAK_TAP_DUA := 30.0
+
+## Dihantar bila watak dipilih berubah.
+signal watak_dipilih(watak: Node3D)
 
 @onready var _kamera: Camera3D = get_node_or_null("../Kamera")
 
@@ -64,6 +71,9 @@ var _mod := "cubit"
 var _masa_dua := 0.0
 var _gerak_dua := 0.0
 var _penunjuk: Control
+## Tap tanah terakhir, untuk kesan tap dua kali (lari).
+var _masa_tap := 0
+var _pos_tap := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -104,6 +114,7 @@ func _pilih(watak: Node3D) -> void:
 	_dipilih = watak
 	if _dipilih.has_method("set_dipilih"):
 		_dipilih.call("set_dipilih", true)
+	watak_dipilih.emit(_dipilih)
 	if not _kelihatan_di_skrin(_dipilih):
 		_fokus_sasaran = _titik_pandang(_dipilih)
 
@@ -123,6 +134,11 @@ func _kelihatan_di_skrin(watak: Node3D) -> bool:
 	var bawah := saiz.y * (1.0 - _margin_skrin)
 	return skrin.x >= kiri and skrin.x <= kanan and skrin.y >= atas \
 		and skrin.y <= bawah
+
+
+## Watak yang sedang dipilih sekarang.
+func pemain_dipilih() -> Node3D:
+	return _dipilih
 
 
 func _titik_pandang(watak: Node3D) -> Vector3:
@@ -236,6 +252,8 @@ func _ketuk(skrin: Vector2) -> void:
 	var arah := _kamera.project_ray_normal(skrin)
 	var watak := _watak_di_bawah_jari(asal, arah)
 	if watak != null:
+		# Tap watak = pilih sahaja. Ia bukan arahan jalan atau lari.
+		_masa_tap = 0
 		_pilih(watak)
 		return
 
@@ -243,8 +261,16 @@ func _ketuk(skrin: Vector2) -> void:
 	var titik = satah.intersects_ray(asal, arah)
 	if titik == null or _dipilih == null:
 		return
+
+	# Dua tap cepat dekat tempat sama = lari ke situ.
+	var sekarang := Time.get_ticks_msec()
+	var tap_dua := (sekarang - _masa_tap) <= int(MASA_TAP_DUA * 1000.0) \
+		and skrin.distance_to(_pos_tap) <= JARAK_TAP_DUA and _masa_tap > 0
+	_masa_tap = sekarang
+	_pos_tap = skrin
+
 	if _dipilih.has_method("jalan_ke"):
-		_dipilih.call("jalan_ke", titik)
+		_dipilih.call("jalan_ke", titik, tap_dua)
 
 
 ## Cari watak paling hampir dengan sinar kamera. Guna jarak dari sinar ke
