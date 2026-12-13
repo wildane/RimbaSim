@@ -1,31 +1,35 @@
 extends Node3D
-## Kawalan sentuh gaya Kenshi untuk iPhone.
-## - Tap pada watak: pilih watak itu (cincin tanda berpindah).
-## - Tap pada tanah: watak yang dipilih berjalan ke titik itu.
-## - Seret satu jari: pusing kamera (yaw, dan cerun terhad).
+## Kawalan sentuh kamera bebas gaya Kenshi untuk iPhone.
+## - Tap pada watak: pilih watak itu.
+## - Tap pada tanah: watak terpilih berjalan ke titik itu.
+## - Seret satu jari: pan kamera selari dengan tanah.
+## - Seret dua jari: pusing kamera (yaw) dan ubah cerun.
 ## - Cubit dua jari: zoom masuk dan keluar.
+## Kamera tidak mengikut watak. Ia hanya beralih bila watak baharu yang
+## dipilih berada di luar skrin.
 ## Tap dibezakan daripada seret melalui jarak gerak jari: lebih daripada
-## `had_gerak_tap` piksel dianggap seret kamera, bukan tap.
+## `had_gerak_tap` piksel dianggap seret, bukan tap.
 
 @onready var _kamera: Camera3D = get_node_or_null("../Kamera")
 
 @export var jarak_awal := 6.0
 @export var jarak_min := 3.0
-@export var jarak_maks := 10.0
-## Cerun kamera dalam darjah. Negatif = kamera di atas watak.
+@export var jarak_maks := 14.0
+## Cerun kamera dalam darjah. Negatif = kamera di atas titik fokus.
 @export var cerun_awal := -32.0
 @export var cerun_min := -60.0
 @export var cerun_maks := -15.0
 @export var kepekaan_putar := 0.006
-## Jari bergerak lebih daripada ini = seret kamera, bukan tap.
+## Jari bergerak lebih daripada ini = seret, bukan tap.
 @export var had_gerak_tap := 12.0
-@export var kelajuan_ikut := 8.0
-## Titik pandang pada watak (paras badan).
+## Ketinggian titik fokus dari tanah.
 @export var tinggi_sasaran := 0.9
 ## Satah tanah untuk tap.
 @export var paras_tanah := 0.0
 ## Jejari kotak watak untuk tujuan tap pilih (sedikit lebih besar).
 @export var jejari_pilih := 0.45
+## Kelajuan pan ikut jarak kamera (meter per piksel = nisbah ini x jarak).
+@export var kepekaan_pan := 0.0016
 
 var _yaw := 0.0
 var _cerun := 0.0
@@ -33,11 +37,10 @@ var _jarak := 6.0
 var _cerun_min_rad := 0.0
 var _cerun_maks_rad := 0.0
 var _dipilih: Node3D
+
 ## Titik pandang kamera. Hanya berubah bila perlu.
 var _fokus := Vector3.ZERO
 var _fokus_sasaran := Vector3.ZERO
-## Kedudukan watak terpilih pada bingkai lepas, untuk ikut geraknya.
-var _pos_lepas := Vector3.ZERO
 ## Margin skrin (nisbah) yang dianggap masih kelihatan.
 var _margin_skrin := 0.1
 
@@ -46,8 +49,9 @@ var _jari := {}
 var _jari_kamera := -1
 var _gerak := 0.0
 var _seret := false
-var _cubit_aktif := false
-var _cubit_awal := 0.0
+## Ada dua jari menyentuh sejak sentuhan bermula (cubit atau putar).
+var _dua_jari := false
+var _jarak_jari := 0.0
 
 
 func _ready() -> void:
@@ -60,14 +64,12 @@ func _ready() -> void:
 		_dipilih = semua[0] as Node3D
 		if _dipilih.has_method("set_dipilih"):
 			_dipilih.call("set_dipilih", true)
-		_pos_lepas = _dipilih.global_position
 	_fokus = _titik_pandang(_dipilih)
 	_fokus_sasaran = _fokus
 	_letak_kamera(1.0)
 
 
-## Pilih satu watak. Hanya watak itu ada cincin tanda.
-## Kamera hanya beralih jika watak baharu berada di luar skrin (dengan margin).
+## Pilih satu watak. Kamera hanya beralih jika watak baharu di luar skrin.
 func _pilih(watak: Node3D) -> void:
 	if watak == null or watak == _dipilih:
 		return
@@ -76,7 +78,6 @@ func _pilih(watak: Node3D) -> void:
 	_dipilih = watak
 	if _dipilih.has_method("set_dipilih"):
 		_dipilih.call("set_dipilih", true)
-	_pos_lepas = _dipilih.global_position
 	if not _kelihatan_di_skrin(_dipilih):
 		_fokus_sasaran = _titik_pandang(_dipilih)
 
@@ -121,12 +122,13 @@ func _mula_sentuh(event: InputEventScreenTouch) -> void:
 		_jari_kamera = event.index
 		_gerak = 0.0
 		_seret = false
+		_dua_jari = false
 	else:
-		# Dua jari = cubit, bukan seret kamera.
+		# Dua jari: cubit atau putar, bukan seret pan.
 		_jari_kamera = -1
 		_seret = false
-		_cubit_aktif = true
-		_cubit_awal = _jarak_antara_jari()
+		_dua_jari = true
+		_jarak_jari = _jarak_antara_jari()
 
 
 func _gerak_sentuh(event: InputEventScreenDrag) -> void:
@@ -134,9 +136,16 @@ func _gerak_sentuh(event: InputEventScreenDrag) -> void:
 
 	if _jari.size() >= 2:
 		var jarak_jari := _jarak_antara_jari()
-		if _cubit_aktif and _cubit_awal > 1.0 and jarak_jari > 1.0:
-			_zoom_ke(_jarak * _cubit_awal / jarak_jari)
-		_cubit_awal = jarak_jari
+		var beza := jarak_jari - _jarak_jari
+		if absf(beza) < 1.5:
+			# Jarak antara jari hampir sama: putar kamera.
+			_yaw -= event.relative.x * kepekaan_putar
+			_cerun = clampf(_cerun - event.relative.y * kepekaan_putar,
+				_cerun_min_rad, _cerun_maks_rad)
+		elif _jarak_jari > 1.0:
+			# Jarak berubah: cubit untuk zoom.
+			_zoom_ke(_jarak * _jarak_jari / jarak_jari)
+		_jarak_jari = jarak_jari
 		return
 
 	if event.index != _jari_kamera:
@@ -146,16 +155,17 @@ func _gerak_sentuh(event: InputEventScreenDrag) -> void:
 	if not _seret and _gerak > had_gerak_tap:
 		_seret = true
 	if _seret:
-		_yaw -= event.relative.x * kepekaan_putar
-		_cerun = clampf(_cerun - event.relative.y * kepekaan_putar,
-			_cerun_min_rad, _cerun_maks_rad)
+		_pan(event.relative)
 
 
 func _lepas_sentuh(event: InputEventScreenTouch) -> void:
 	_jari.erase(event.index)
 
-	if _cubit_aktif:
-		_cubit_aktif = _jari.size() >= 2
+	if _dua_jari:
+		if _jari.size() < 2:
+			_dua_jari = false
+			_jarak_jari = 0.0
+			_jari_kamera = -1
 		return
 
 	if event.index != _jari_kamera:
@@ -165,6 +175,24 @@ func _lepas_sentuh(event: InputEventScreenTouch) -> void:
 	_jari_kamera = -1
 	if tap:
 		_ketuk(event.position)
+
+
+## Pan kamera selari dengan tanah, ikut arah seret.
+func _pan(gerak: Vector2) -> void:
+	var skala := _meter_per_piksel()
+	var hadapan := Vector3(-sin(_yaw), 0.0, -cos(_yaw))
+	var kanan := Vector3(cos(_yaw), 0.0, -sin(_yaw))
+	var anjak := kanan * gerak.x * skala + hadapan * gerak.y * skala
+	_fokus += anjak
+	_fokus_sasaran += anjak
+	_fokus.y = tinggi_sasaran
+	_fokus_sasaran.y = tinggi_sasaran
+
+
+## Meter dunia bagi satu piksel skrin, pada jarak kamera sekarang.
+## Dengan nilai lalai, seret 1 piksel lebih kurang sama dengan 1 piksel tanah.
+func _meter_per_piksel() -> float:
+	return _jarak * kepekaan_pan
 
 
 ## Tap: watak di bawah jari dipilih. Jika tiada watak, watak terpilih jalan.
@@ -224,15 +252,9 @@ func _zoom_ke(nilai: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# Ikut gerakan watak terpilih tanpa lompat: kamera bergerak sebanyak
-	# mana watak bergerak, dari titik fokus sekarang.
-	if _dipilih != null:
-		var pos := _dipilih.global_position
-		_fokus_sasaran += pos - _pos_lepas
-		_pos_lepas = pos
-	# Beralih perlahan kira-kira 0.4 saat.
+	# Beralih perlahan kira-kira 0.4 saat bila perlu.
 	_fokus = _fokus.lerp(_fokus_sasaran, minf(1.0, delta / 0.4))
-	_letak_kamera(minf(1.0, kelajuan_ikut * delta))
+	_letak_kamera(1.0)
 
 
 func _letak_kamera(laju: float) -> void:
