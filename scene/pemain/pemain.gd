@@ -341,6 +341,11 @@ func _kemas_senjata_nampak() -> void:
 ## senjata sampai ke arah musuh, bukan melintang di sisi badan sahaja.
 ## Tanpa senjata, badan bergerak sedikit supaya serangan masih nampak.
 func _ayun_senjata() -> void:
+	# Busur tidak diayun seperti bilah: ia kekal di hadapan menghala sasaran,
+	# jadi serangan dekat hanya tolak badan.
+	if _genggam_busur():
+		_ayun_badan()
+		return
 	if _pangsi_senjata != null and _pangsi_senjata.visible:
 		if _tween_senjata != null and _tween_senjata.is_valid():
 			_tween_senjata.kill()
@@ -377,8 +382,9 @@ func _ayun_senjata() -> void:
 	tween.tween_property(badan, "rotation_degrees:x", 0.0, 0.19)
 
 
-## Lengkok nipis kayu dalam satah XY tempatan, melengkung ke +Z. Hujung atas
-## dan bawah dijarakkan 0.9 m, dengan tali lurus antara kedua hujung.
+## Lengkok nipis kayu dalam satah YZ tempatan, melengkung ke -Z (hadapan
+## watak). Tali lurus di z = 0, iaitu di sisi watak, jadi lengkok membuka ke
+## arah sasaran. Hujung atas dan bawah dijarakkan 0.9 m.
 func _mesh_busur() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var jalur := PackedVector3Array()
@@ -386,7 +392,7 @@ func _mesh_busur() -> ArrayMesh:
 		var t := float(i) / float(BUSUR_SEGMEN)
 		var y := lerpf(-BUSUR_SEPARUH, BUSUR_SEPARUH, t)
 		var nisbah := 1.0 - pow(y / BUSUR_SEPARUH, 2.0)
-		var z := BUSUR_LENGKOK * nisbah
+		var z := -BUSUR_LENGKOK * nisbah
 		jalur.append(Vector3(-BUSUR_LEBAR * 0.5, y, z))
 		jalur.append(Vector3(BUSUR_LEBAR * 0.5, y, z))
 	var permukaan := []
@@ -428,8 +434,10 @@ func _tembak(sasaran: Node3D) -> void:
 	if sasaran == null or not is_instance_valid(sasaran):
 		return
 	_angkat_busur()
+	# Anak panah keluar dari busur di depan dada, ikut pusingan watak, bukan
+	# dari tengah badan atau dari belakang.
+	var asal := to_global(Vector3(0.18, 1.0, -0.5))
 	var titik := sasaran.global_position + Vector3(0.0, 0.8, 0.0)
-	var asal := global_position + Vector3(0.0, 0.95, 0.0)
 	var arah := (titik - asal).normalized()
 	if arah.length() < 0.001:
 		return
@@ -443,12 +451,14 @@ func _tembak(sasaran: Node3D) -> void:
 	if ibu == null:
 		return
 	ibu.add_child(anak)
-	anak.global_position = asal + arah * 0.6
+	anak.global_position = asal + arah * 0.35
 	anak.call("sediakan", self, sasaran, arah,
 		kelajuan_anak_panah, kerosakan_semasa())
 
 
 ## Busur diangkat ke depan (-Z tempatan) dan dilepas semula dalam 0.3 saat.
+## Busur kekal tegak dan lengkoknya kekal menghala ke sasaran (tiada pusingan
+## sisi), jadi anak panah ikut arah yang sama.
 func _angkat_busur() -> void:
 	if _pangsi_senjata == null or not _pangsi_senjata.visible:
 		return
@@ -459,9 +469,9 @@ func _angkat_busur() -> void:
 	_tween_senjata = create_tween()
 	_tween_senjata.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_tween_senjata.tween_property(_pangsi_senjata, "position",
-		_letak_senjata(Vector3(0.22, 0.98, -0.55)), 0.12)
+		_letak_senjata(Vector3(0.18, 1.0, -0.5)), 0.12)
 	_tween_senjata.parallel().tween_property(_pangsi_senjata, "rotation_degrees",
-		Vector3(-90.0, 0.0, 0.0), 0.12)
+		Vector3.ZERO, 0.12)
 	_tween_senjata.tween_property(_pangsi_senjata, "position",
 		_letak_senjata(KEDUDUKAN_SENJATA_ASAS), 0.18)
 	_tween_senjata.parallel().tween_property(_pangsi_senjata, "rotation_degrees",
