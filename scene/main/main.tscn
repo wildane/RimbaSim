@@ -1,5 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scene/pemain/pemain.gd" id="1_pemain"]
+[ext_resource type="Script" path="res://scene/main/kawalan.gd" id="2_kawalan"]
+
 [sub_resource type="Environment" id="Environment_langit"]
 background_mode = 1
 background_color = Color(0.53, 0.72, 0.93, 1)
@@ -40,7 +43,13 @@ fov = 60.0
 mesh = SubResource("PlaneMesh_tanah")
 surface_material_override/0 = SubResource("Material_tanah")
 
-[node name="Pemain" type="MeshInstance3D" parent="."]
+[node name="Pemain" type="Node3D" parent="."]
+script = ExtResource("1_pemain")
+
+[node name="Badan" type="MeshInstance3D" parent="Pemain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 mesh = SubResource("BoxMesh_pemain")
 surface_material_override/0 = SubResource("Material_pemain")
+
+[node name="Kawalan" type="Node3D" parent="."]
+script = ExtResource("2_kawalan")
