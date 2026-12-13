@@ -12,6 +12,10 @@ enum Keadaan { DIAM, JALAN, LARI, ROBOH }
 signal keadaan_berubah(keadaan: int)
 ## Dihantar bila kesihatan atau tenaga berubah.
 signal stat_berubah(kesihatan: float, tenaga: float)
+## Dihantar bila barang atau senjata dilengkapkan berubah.
+signal inventori_berubah()
+
+const HAD_INVENTORI := 8
 
 @export var kelajuan_jalan := 3.0
 @export var kelajuan_lari := 6.0
@@ -36,6 +40,8 @@ signal stat_berubah(kesihatan: float, tenaga: float)
 @export var boleh_diarah := true
 ## Kerosakan setiap serangan.
 @export var kerosakan := 10.0
+## Kerosakan tanpa senjata.
+@export var kerosakan_tangan := 10.0
 ## Jarak untuk mula menyerang.
 @export var jarak_serang := 1.2
 ## Selang antara dua serangan (saat).
@@ -51,7 +57,13 @@ var _sasaran := Vector3.ZERO
 var _ada_sasaran := false
 var _tanda: Node3D
 var _sasaran_serang: Node3D
+var _sasaran_ambil: Node3D
 var _baki_serang := 0.0
+
+## Barang yang dibawa: {id, nama, jenis, kerosakan, bilangan}.
+var inventori: Array[Dictionary] = []
+## Id senjata yang sedang dilengkapkan. Kosong = tiada senjata.
+var senjata_dilengkapkan := ""
 
 
 func _ready() -> void:
@@ -129,6 +141,69 @@ func serang_watak(sasaran: Node3D) -> void:
 		tukar_keadaan(Keadaan.JALAN)
 
 
+## Kerosakan serangan ikut senjata yang dilengkapkan.
+func kerosakan_semasa() -> float:
+	for barang in inventori:
+		if barang["id"] == senjata_dilengkapkan:
+			return float(barang["kerosakan"])
+	return kerosakan_tangan
+
+
+## Cuba tambah barang. Pulang false jika inventori penuh.
+func tambah_barang(data: Dictionary) -> bool:
+	for barang in inventori:
+		if barang["id"] == data["id"]:
+			barang["bilangan"] = int(barang["bilangan"]) + 1
+			inventori_berubah.emit()
+			return true
+	if inventori.size() >= HAD_INVENTORI:
+		return false
+	inventori.append({
+		"id": data["id"],
+		"nama": data["nama"],
+		"jenis": data["jenis"],
+		"kerosakan": data["kerosakan"],
+		"bilangan": 1,
+	})
+	inventori_berubah.emit()
+	return true
+
+
+## Lengkapkan senjata daripada inventori.
+func lengkapkan_senjata(id: String) -> void:
+	for barang in inventori:
+		if barang["id"] == id and barang["jenis"] == "senjata":
+			senjata_dilengkapkan = id
+			inventori_berubah.emit()
+			return
+
+
+## Guna ubat: pulihkan 30 kesihatan sehingga maksimum.
+func guna_ubat() -> void:
+	for i in inventori.size():
+		var barang := inventori[i]
+		if barang["id"] != "ubat":
+			continue
+		if kesihatan >= kesihatan_maks:
+			return
+		kesihatan = minf(kesihatan_maks, kesihatan + 30.0)
+		barang["bilangan"] = int(barang["bilangan"]) - 1
+		if int(barang["bilangan"]) <= 0:
+			inventori.remove_at(i)
+		stat_berubah.emit(kesihatan, tenaga)
+		inventori_berubah.emit()
+		return
+
+
+## Arahan ambil barang: jalan ke barang, kemudian masukkan ke inventori.
+func ambil_barang(barang: Node3D) -> void:
+	if keadaan == Keadaan.ROBOH or barang == null:
+		return
+	_sasaran_serang = null
+	_sasaran_ambil = barang
+	_mula_bergerak(barang.global_position, false)
+
+
 ## Batal arahan serang yang sedang berjalan.
 func batalkan_serang() -> void:
 	if _sasaran_serang != null:
@@ -150,6 +225,10 @@ func _process(delta: float) -> void:
 
 	if _sasaran_serang != null:
 		_kemas_serangan(delta)
+		return
+
+	if _sasaran_ambil != null:
+		_kemas_ambil(delta)
 		return
 
 	if not _ada_sasaran:
@@ -212,7 +291,29 @@ func _kemas_serangan(delta: float) -> void:
 	if _baki_serang <= 0.0:
 		_baki_serang = masa_serang
 		if sasaran.has_method("_kena_serangan"):
-			sasaran.call("_kena_serangan", self, kerosakan)
+			sasaran.call("_kena_serangan", self, kerosakan_semasa())
+
+
+## Jalan ke barang, kemudian ambil bila cukup dekat.
+func _kemas_ambil(delta: float) -> void:
+	if not is_instance_valid(_sasaran_ambil):
+		_sasaran_ambil = null
+		berhenti()
+		return
+	var barang := _sasaran_ambil
+	var ke := barang.global_position - global_position
+	ke.y = 0.0
+	var jarak := ke.length()
+	if jarak > 1.0:
+		_mula_bergerak(barang.global_position, false)
+		_langkah(ke, jarak, kelajuan_jalan * delta)
+		return
+
+	berhenti()
+	_sasaran_ambil = null
+	var data: Dictionary = barang.call("data")
+	if tambah_barang(data):
+		barang.queue_free()
 
 
 ## Dipanggil bila watak ini kena serangan.

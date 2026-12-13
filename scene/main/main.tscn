@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scene/main/kawalan.gd" id="2_kawalan"]
 [ext_resource type="Script" path="res://scene/main/bar_stat.gd" id="3_bar"]
 [ext_resource type="Script" path="res://scene/npc/npc.gd" id="4_npc"]
+[ext_resource type="Script" path="res://scene/barang/barang.gd" id="5_barang"]
+[ext_resource type="Script" path="res://scene/main/inventori_ui.gd" id="6_inv"]
 
 [sub_resource type="Environment" id="Environment_langit"]
 background_mode = 1
@@ -41,6 +43,25 @@ roughness = 0.8
 [sub_resource type="StandardMaterial3D" id="Material_npc3"]
 albedo_color = Color(0.42, 0.55, 0.5, 1)
 roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_barang"]
+size = Vector3(0.3, 0.3, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="Material_kayu"]
+albedo_color = Color(0.45, 0.3, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Material_pedang"]
+albedo_color = Color(0.6, 0.65, 0.72, 1)
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Material_ubat"]
+albedo_color = Color(0.8, 0.2, 0.2, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Material_batu"]
+albedo_color = Color(0.5, 0.5, 0.5, 1)
+roughness = 0.95
 
 [sub_resource type="TorusMesh" id="TorusMesh_tanda"]
 inner_radius = 0.42
@@ -107,6 +128,7 @@ surface_material_override/0 = SubResource("Material_tanda")
 [node name="Npc1" type="Node3D" parent="Watak" groups=["watak"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -3)
 script = ExtResource("4_npc")
+kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
@@ -123,6 +145,7 @@ surface_material_override/0 = SubResource("Material_tanda")
 [node name="Npc2" type="Node3D" parent="Watak" groups=["watak"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, -4)
 script = ExtResource("4_npc")
+kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
@@ -139,6 +162,7 @@ surface_material_override/0 = SubResource("Material_tanda")
 [node name="Npc3" type="Node3D" parent="Watak" groups=["watak"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 3)
 script = ExtResource("4_npc")
+kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
@@ -152,10 +176,96 @@ cast_shadow = 0
 mesh = SubResource("TorusMesh_tanda")
 surface_material_override/0 = SubResource("Material_tanda")
 
+[node name="Barang" type="Node3D" parent="."]
+
+[node name="Kayu" type="Node3D" parent="Barang" groups=["barang"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.15, 3)
+script = ExtResource("5_barang")
+id = "kayu"
+nama = "Kayu"
+jenis = "senjata"
+kerosakan = 15.0
+
+[node name="Bentuk" type="MeshInstance3D" parent="Barang/Kayu"]
+mesh = SubResource("BoxMesh_barang")
+surface_material_override/0 = SubResource("Material_kayu")
+
+[node name="Label" type="Label3D" parent="Barang/Kayu"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+pixel_size = 0.004
+text = "KAYU"
+font_size = 64
+outline_size = 12
+billboard = 1
+
+[node name="Pedang" type="Node3D" parent="Barang" groups=["barang"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.15, -2)
+script = ExtResource("5_barang")
+id = "pedang"
+nama = "Pedang"
+jenis = "senjata"
+kerosakan = 25.0
+
+[node name="Bentuk" type="MeshInstance3D" parent="Barang/Pedang"]
+mesh = SubResource("BoxMesh_barang")
+surface_material_override/0 = SubResource("Material_pedang")
+
+[node name="Label" type="Label3D" parent="Barang/Pedang"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+pixel_size = 0.004
+text = "PEDANG"
+font_size = 64
+outline_size = 12
+billboard = 1
+
+[node name="Ubat" type="Node3D" parent="Barang" groups=["barang"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.15, -2)
+script = ExtResource("5_barang")
+id = "ubat"
+nama = "Ubat"
+jenis = "ubat"
+
+[node name="Bentuk" type="MeshInstance3D" parent="Barang/Ubat"]
+mesh = SubResource("BoxMesh_barang")
+surface_material_override/0 = SubResource("Material_ubat")
+
+[node name="Label" type="Label3D" parent="Barang/Ubat"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+pixel_size = 0.004
+text = "UBAT"
+font_size = 64
+outline_size = 12
+billboard = 1
+
+[node name="Batu" type="Node3D" parent="Barang" groups=["barang"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.15, 4)
+script = ExtResource("5_barang")
+id = "batu"
+nama = "Batu"
+
+[node name="Bentuk" type="MeshInstance3D" parent="Barang/Batu"]
+mesh = SubResource("BoxMesh_barang")
+surface_material_override/0 = SubResource("Material_batu")
+
+[node name="Label" type="Label3D" parent="Barang/Batu"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+pixel_size = 0.004
+text = "BATU"
+font_size = 64
+outline_size = 12
+billboard = 1
+
 [node name="Kawalan" type="Node3D" parent="."]
 script = ExtResource("2_kawalan")
 
 [node name="AntaraMuka" type="CanvasLayer" parent="."]
+
+[node name="InventoriUI" type="Control" parent="AntaraMuka"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("6_inv")
 
 [node name="BarStat" type="Control" parent="AntaraMuka"]
 offset_left = 16.0

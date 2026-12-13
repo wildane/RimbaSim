@@ -177,6 +177,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _mula_sentuh(event: InputEventScreenTouch) -> void:
+	# Sentuhan pada butang atau panel skrin bukan untuk kamera atau arahan.
+	if _di_atas_ui(event.position):
+		return
 	_jari[event.index] = event.position
 	if _jari.size() == 1:
 		_jari_kamera = event.index
@@ -196,7 +199,19 @@ func _mula_sentuh(event: InputEventScreenTouch) -> void:
 		_atur_penunjuk(false)
 
 
+## Adakah titik ini di atas kawalan antara muka (butang beg, panel)?
+func _di_atas_ui(titik: Vector2) -> bool:
+	for nod in get_tree().get_nodes_in_group("ui"):
+		var kawalan := nod as Control
+		if kawalan != null and kawalan.is_visible_in_tree() \
+				and kawalan.get_global_rect().has_point(titik):
+			return true
+	return false
+
+
 func _gerak_sentuh(event: InputEventScreenDrag) -> void:
+	if not _jari.has(event.index) and _jari.size() < 2:
+		return
 	_jari[event.index] = event.position
 
 	if _jari.size() >= 2:
@@ -282,6 +297,13 @@ func _ketuk(skrin: Vector2) -> void:
 		_pilih(watak)
 		return
 
+	# Barang di tanah: minta watak pemain ambil.
+	var barang := _barang_di_bawah_jari(asal, arah)
+	if barang != null:
+		if _dipilih != null and bool(_dipilih.call("boleh_diarah_sekarang")):
+			_dipilih.call("ambil_barang", barang)
+		return
+
 	var tap_dua := _rekod_tap(skrin, null)
 	var satah := Plane(Vector3.UP, paras_tanah)
 	var titik = satah.intersects_ray(asal, arah)
@@ -348,6 +370,28 @@ func _watak_di_bawah_jari(asal: Vector3, arah: Vector3) -> Node3D:
 		if jarak_kamera < jarak_terbaik:
 			jarak_terbaik = jarak_kamera
 			paling_hampir = w
+	return paling_hampir
+
+
+## Cari barang di tanah paling hampir dengan sinar kamera.
+func _barang_di_bawah_jari(asal: Vector3, arah: Vector3) -> Node3D:
+	var hujung := asal + arah * 200.0
+	var paling_hampir: Node3D = null
+	var jarak_terbaik := INF
+	for nod in get_tree().get_nodes_in_group("barang"):
+		var b := nod as Node3D
+		if b == null:
+			continue
+		var titik := Geometry3D.get_closest_point_to_segment(
+			b.global_position + Vector3(0.0, 0.2, 0.0), asal, hujung)
+		var jarak_sinar := titik.distance_to(
+			b.global_position + Vector3(0.0, 0.2, 0.0))
+		if jarak_sinar > 0.45:
+			continue
+		var jarak_kamera := asal.distance_to(titik)
+		if jarak_kamera < jarak_terbaik:
+			jarak_terbaik = jarak_kamera
+			paling_hampir = b
 	return paling_hampir
 
 
