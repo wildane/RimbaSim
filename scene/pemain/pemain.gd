@@ -89,6 +89,13 @@ var _siku_kanan: Node3D
 var _tangan_kiri: Node3D
 var _tangan_kanan: Node3D
 var _kepala: Node3D
+## Rangka tulang dan mesh gabungan yang berkulit.
+var _rangka: Skeleton3D
+var _pegang_kepala: BoneAttachment3D
+var _kepala_mesh: Node3D
+var _mesh_gabung: MeshInstance3D
+var _tulang := {}
+var _jumlah_poligon := 0
 var _tween_lengan: Tween
 ## Baki masa hayunan serangan dan sama ada kaki perlu terus berjalan.
 var _hayun_baki := 0.0
@@ -109,7 +116,8 @@ var _pegangan_kiri := Transform3D.IDENTITY
 ## Tiada leher: bahagian bawah kepala masuk 0.015 m ke dalam badan. Tinggi
 ## penuh 1.27 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m
 ## ke 0.85 m, bahu menirus ke 0.91 m, camfer bulat di 0.90 m, kepala sfera
-## 0.37 m dari 0.895 m ke 1.265 m. Semua guna mesh asas Godot dan tiada tulang.
+## 0.37 m dari 0.895 m ke 1.265 m. Semua bahagian badan digabung menjadi satu
+## mesh berkulit dengan Skeleton3D; muka dan rambut kekal berasingan.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
 ## Badan: lebar 0.38 m dan 0.22 m dalam di 0.85 m, menirus ke 0.21 m lebar di
 ## 0.91 m, pinggul mengecil ke 0.29 m. Camfer bulat 0.28 m lebar dan 0.09 m
@@ -677,49 +685,58 @@ func _bahan_warna(warna: Color) -> StandardMaterial3D:
 	return bahan
 
 
-## Badan manusia ringkas: dua kaki, dua kasut, dua lengan, dua tangan, leher
-## dan badan. Child Badan supaya ikut pusingan serangan dan roboh. Gerakan
-## jalan hanya memutar nod pangsi, bukan tulang.
+## Kumpulan vertex untuk satu bahan dalam mesh gabungan.
+class KumpulanMesh:
+	var vert := PackedVector3Array()
+	var norm := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var indeks := PackedInt32Array()
+	var tulang := PackedInt32Array()
+	var berat := PackedFloat32Array()
+	var bahan: Material
+
+
+## Badan manusia ringkas digabung menjadi satu mesh berkulit. Satu `ArrayMesh`
+## memegang badan, bahu, camfer, lengan, tangan, kaki dan kasut. Muka dan
+## rambut kekal berasingan kerana ia guna shader sendiri (nod anak tulang
+## kepala). Nod pemandu tanpa mesh masih dikawal oleh gerakan sedia ada, dan
+## `_kemas_tulang` menyalin putarannya ke tulang setiap frame.
 func _buat_tubuh() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null or badan.get_node_or_null("KakiKiri") != null:
 		return
-	var bentuk := badan.get_node_or_null("BentukBadan") as MeshInstance3D
 	# Baju: tekstur belang dibalut penuh pada silinder badan. UV silinder
 	# membalut 360 darjah dan jahitan sudah berada di belakang badan.
 	var tekstur_baju := Bahagian.muat_tekstur(Bahagian.laluan(Bahagian.BAJU, indeks_baju))
-	if bentuk != null:
-		var bahan_badan := StandardMaterial3D.new()
-		if tekstur_baju != null:
-			bahan_badan.albedo_texture = tekstur_baju
-			bahan_badan.texture_repeat = true
-			bahan_badan.uv1_scale = Vector3(1.0, 1.04, 1.0)
-			bahan_badan.albedo_color = rona_baju
-		else:
-			bahan_badan.albedo_color = WARNA_BAJU * rona_baju
-		bahan_badan.roughness = 0.85
-		bahan_badan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		bentuk.set_surface_override_material(0, bahan_badan)
+	var bahan_badan := StandardMaterial3D.new()
+	if tekstur_baju != null:
+		bahan_badan.albedo_texture = tekstur_baju
+		bahan_badan.texture_repeat = true
+		bahan_badan.uv1_scale = Vector3(1.0, 1.04, 1.0)
+		bahan_badan.albedo_color = rona_baju
+	else:
+		bahan_badan.albedo_color = WARNA_BAJU * rona_baju
+	bahan_badan.roughness = 0.85
+	bahan_badan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# Seluar: warna pejal zaitun gelap yang sepadan dengan PNG seluar.
 	var bahan_seluar := _bahan_warna(WARNA_SELUAR.srgb_to_linear())
 	bahan_seluar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	# Lengan guna warna pejal yang sama dengan warna_baju baju.
+	# Lengan dan bahu guna warna pejal yang sama dengan warna_baju baju.
 	var bahan_baju_semua := _bahan_warna((WARNA_BAJU * rona_baju).srgb_to_linear())
 	bahan_baju_semua.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var bahan_kasut := _bahan_warna(Color(0.12, 0.11, 0.1))
 	var bahan_kulit := _bahan_warna(WARNA_KULIT.srgb_to_linear())
-	_kaki_kiri = _buat_kaki(badan, "KakiKiri", -KAKI_JARAK, "LututKiri",
-		bahan_seluar, bahan_kasut)
-	_kaki_kanan = _buat_kaki(badan, "KakiKanan", KAKI_JARAK, "LututKanan",
-		bahan_seluar, bahan_kasut)
+
+	# Nod pemandu tanpa mesh. Gerakan jalan, slash dan serangan masih menulis
+	# pada nod ini, jadi tingkah laku lama kekal.
+	_kaki_kiri = _buat_kaki(badan, "KakiKiri", -KAKI_JARAK, "LututKiri")
+	_kaki_kanan = _buat_kaki(badan, "KakiKanan", KAKI_JARAK, "LututKanan")
 	_lutut_kiri = _kaki_kiri.get_node("LututKiri") as Node3D
 	_lutut_kanan = _kaki_kanan.get_node("LututKanan") as Node3D
 	_kasut_kiri = _lutut_kiri.get_node("Kasut") as Node3D
 	_kasut_kanan = _lutut_kanan.get_node("Kasut") as Node3D
-	_lengan_kiri = _buat_lengan(badan, "LenganKiri", -LENGAN_JARAK,
-		bahan_baju_semua, bahan_kulit)
-	_lengan_kanan = _buat_lengan(badan, "LenganKanan", LENGAN_JARAK,
-		bahan_baju_semua, bahan_kulit)
+	_lengan_kiri = _buat_lengan(badan, "LenganKiri", -LENGAN_JARAK)
+	_lengan_kanan = _buat_lengan(badan, "LenganKanan", LENGAN_JARAK)
 	_siku_kiri = _lengan_kiri.get_node("Siku") as Node3D
 	_siku_kanan = _lengan_kanan.get_node("Siku") as Node3D
 	_tangan_kiri = _lengan_kiri.get_node("Siku/Tangan") as Node3D
@@ -729,157 +746,305 @@ func _buat_tubuh() -> void:
 	_lengan_kanan.rotation_degrees = Vector3(0.0, 0.0, LENGAN_SUDUT)
 	_lengan_kiri_asas = _lengan_kiri.rotation_degrees
 	_lengan_kanan_asas = _lengan_kanan.rotation_degrees
-	# Bahu menirus: silinder 0.06 m dari 0.85 m ke 0.91 m, lebar 0.38 m ke
-	# 0.21 m. Warna pejal biru, jadi tekstur belang badan berhenti di bawahnya.
+
+	# Rangka: satu tulang bagi setiap bahagian yang bergerak.
+	_rangka = Skeleton3D.new()
+	_rangka.name = "Rangka"
+	badan.add_child(_rangka)
+	var b_root := _tambah_tulang(_rangka, "root", -1,
+		Vector3(0.0, -_letak_badan.y, 0.0), 0.0)
+	var b_pinggul := _tambah_tulang(_rangka, "pinggul", b_root,
+		Vector3(0.0, BADAN_PINGGUL, 0.0), 0.0)
+	var b_belakang := _tambah_tulang(_rangka, "tulang_belakang", b_pinggul,
+		Vector3.ZERO, 0.0)
+	var b_kepala := _tambah_tulang(_rangka, "kepala", b_belakang,
+		Vector3(0.0, BAHU_CAMFER_KEDUDUKAN - BADAN_PINGGUL, 0.0), 0.0)
+	var b_peha_kiri := _tambah_tulang(_rangka, "peha_kiri", b_pinggul,
+		Vector3(-KAKI_JARAK, 0.0, 0.0), 0.0)
+	var b_betis_kiri := _tambah_tulang(_rangka, "betis_kiri", b_peha_kiri,
+		Vector3(0.0, LUTUT_TINGGI - BADAN_PINGGUL, 0.0), 0.0)
+	var b_kasut_kiri := _tambah_tulang(_rangka, "kasut_kiri", b_betis_kiri,
+		Vector3(0.0, KASUT_KEDUDUKAN, 0.0), 0.0)
+	var b_peha_kanan := _tambah_tulang(_rangka, "peha_kanan", b_pinggul,
+		Vector3(KAKI_JARAK, 0.0, 0.0), 0.0)
+	var b_betis_kanan := _tambah_tulang(_rangka, "betis_kanan", b_peha_kanan,
+		Vector3(0.0, LUTUT_TINGGI - BADAN_PINGGUL, 0.0), 0.0)
+	var b_kasut_kanan := _tambah_tulang(_rangka, "kasut_kanan", b_betis_kanan,
+		Vector3(0.0, KASUT_KEDUDUKAN, 0.0), 0.0)
+	var b_bahu_kiri := _tambah_tulang(_rangka, "bahu_kiri", b_belakang,
+		Vector3(-LENGAN_JARAK, 0.89 - BADAN_PINGGUL, 0.0), -LENGAN_SUDUT)
+	var b_lengan_kiri := _tambah_tulang(_rangka, "lengan_kiri", b_bahu_kiri,
+		Vector3(0.0, -LENGAN_TINGGI * 0.5, 0.0), 0.0)
+	var b_bahu_kanan := _tambah_tulang(_rangka, "bahu_kanan", b_belakang,
+		Vector3(LENGAN_JARAK, 0.89 - BADAN_PINGGUL, 0.0), LENGAN_SUDUT)
+	var b_lengan_kanan := _tambah_tulang(_rangka, "lengan_kanan", b_bahu_kanan,
+		Vector3(0.0, -LENGAN_TINGGI * 0.5, 0.0), 0.0)
+
+	# Kulit: setiap tulang diikat pada kedudukan rehatnya (inverse bind).
+	var kulit := Skin.new()
+	for i in _rangka.get_bone_count():
+		kulit.add_bind(i, _rangka.get_bone_global_rest(i).affine_inverse())
+
+	# Semua geometri dibina dalam ruang Badan pada pose rehat.
+	var kumpulan: Array = []
+	# Bawah badan: silinder bertekstur, tepi bawah dibulatkan dengan sfera nipis
+	# 0.29 m lebar dan 0.08 m tinggi di 0.48 m supaya punggung tidak tajam.
+	var silinder_bawah := CylinderMesh.new()
+	silinder_bawah.top_radius = 0.19
+	silinder_bawah.bottom_radius = 0.145
+	silinder_bawah.height = BADAN_BAHU_PENUH - BADAN_PINGGUL
+	silinder_bawah.radial_segments = 12
+	silinder_bawah.rings = 1
+	_tambah_bahagian(silinder_bawah,
+		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.579)),
+			Vector3(0.0,
+				(BADAN_PINGGUL + BADAN_BAHU_PENUH) * 0.5 - _letak_badan.y, 0.0)),
+		b_belakang, bahan_badan, kumpulan)
+	var sfera_bawah := SphereMesh.new()
+	sfera_bawah.radius = 0.145
+	sfera_bawah.height = 0.08
+	sfera_bawah.radial_segments = 10
+	sfera_bawah.rings = 4
+	_tambah_bahagian(sfera_bawah,
+		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.58)),
+			Vector3(0.0, 0.48 - _letak_badan.y, 0.0)),
+		b_belakang, bahan_badan, kumpulan)
+	# Sedikit kelengkungan di tengah badan supaya tepi sisi tidak lurus tebing.
+	var sfera_perut := SphereMesh.new()
+	sfera_perut.radius = 0.175
+	sfera_perut.height = 0.26
+	sfera_perut.radial_segments = 14
+	sfera_perut.rings = 4
+	_tambah_bahagian(sfera_perut,
+		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.579)),
+			Vector3(0.0, 0.65 - _letak_badan.y, 0.0)),
+		b_belakang, bahan_badan, kumpulan)
+	# Bahu menirus: 0.38 m lebar di 0.85 m, 0.21 m lebar di 0.91 m.
 	var silinder_bahu := CylinderMesh.new()
 	silinder_bahu.top_radius = 0.105
 	silinder_bahu.bottom_radius = 0.19
 	silinder_bahu.height = BADAN_BAHU - BADAN_BAHU_PENUH
-	silinder_bahu.radial_segments = 16
+	silinder_bahu.radial_segments = 12
 	silinder_bahu.rings = 1
-	var bahu_menirus := MeshInstance3D.new()
-	bahu_menirus.name = "BahuMenirus"
-	bahu_menirus.mesh = silinder_bahu
-	bahu_menirus.position = Vector3(0.0,
-		(BADAN_BAHU + BADAN_BAHU_PENUH) * 0.5 - _letak_badan.y, 0.0)
-	bahu_menirus.scale = Vector3(1.0, 1.0, 0.579)
-	bahu_menirus.material_override = bahan_baju_semua
-	badan.add_child(bahu_menirus)
-	# Camfer bulat: sfera ditekan rata, 0.28 m lebar dan 0.09 m tinggi, duduk
-	# di atas hujung menirus supaya bahu licin dan kepala tidak nampak tenggelam.
+	_tambah_bahagian(silinder_bahu,
+		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.579)),
+			Vector3(0.0,
+				(BADAN_BAHU + BADAN_BAHU_PENUH) * 0.5 - _letak_badan.y, 0.0)),
+		b_belakang, bahan_baju_semua, kumpulan)
+	# Camfer bulat 0.28 x 0.09 m di atas hujung menirus.
 	var sfera_camfer := SphereMesh.new()
 	sfera_camfer.radius = BAHU_CAMFER_LEBAR * 0.5
 	sfera_camfer.height = BAHU_CAMFER_TINGGI
-	sfera_camfer.radial_segments = 24
-	sfera_camfer.rings = 12
-	var camfer := MeshInstance3D.new()
-	camfer.name = "CamferBahu"
-	camfer.mesh = sfera_camfer
-	camfer.position = Vector3(0.0, BAHU_CAMFER_KEDUDUKAN - _letak_badan.y, 0.0)
-	# Kedalaman 0.14 m supaya dagu dan muka masih nampak di hadapannya.
-	camfer.scale = Vector3(1.0, 1.0, 0.5)
-	camfer.material_override = bahan_baju_semua
-	badan.add_child(camfer)
+	sfera_camfer.radial_segments = 14
+	sfera_camfer.rings = 4
+	_tambah_bahagian(sfera_camfer,
+		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.5)),
+			Vector3(0.0, BAHU_CAMFER_KEDUDUKAN - _letak_badan.y, 0.0)),
+		b_belakang, bahan_baju_semua, kumpulan)
 	# Sfera kecil di bahu supaya hujung badan tidak lurus tajam.
 	for sisi in [-1.0, 1.0]:
 		var sfera_bahu := SphereMesh.new()
 		sfera_bahu.radius = 0.07
 		sfera_bahu.height = 0.14
-		var bahu := MeshInstance3D.new()
-		bahu.name = "BahuKiri" if sisi < 0.0 else "BahuKanan"
-		bahu.mesh = sfera_bahu
-		bahu.position = Vector3(sisi * 0.17, 0.89 - _letak_badan.y, 0.0)
-		bahu.material_override = bahan_baju_semua
-		badan.add_child(bahu)
+		sfera_bahu.radial_segments = 6
+		sfera_bahu.rings = 3
+		_tambah_bahagian(sfera_bahu,
+			Transform3D(Basis(), Vector3(sisi * 0.17, 0.89 - _letak_badan.y, 0.0)),
+			b_belakang, bahan_baju_semua, kumpulan)
+
+	# Lengan: lengan atas ikut tulang bahu, lengan bawah dan tangan ikut tulang
+	# lengan. Tangan sfera kekal bulat.
+	var separuh_lengan := LENGAN_TINGGI * 0.5
+	for sisi in [-1.0, 1.0]:
+		var lengan := _lengan_kiri if sisi < 0.0 else _lengan_kanan
+		var siku := _siku_kiri if sisi < 0.0 else _siku_kanan
+		var bahu_t := b_bahu_kiri if sisi < 0.0 else b_bahu_kanan
+		var lengan_t := b_lengan_kiri if sisi < 0.0 else b_lengan_kanan
+		var kapsul := CapsuleMesh.new()
+		kapsul.radius = LENGAN_JEJARI
+		kapsul.height = separuh_lengan
+		kapsul.radial_segments = 6
+		kapsul.rings = 1
+		_tambah_bahagian(kapsul,
+			lengan.transform * Transform3D(Basis(),
+				Vector3(0.0, -separuh_lengan * 0.5, 0.0)),
+			bahu_t, bahan_baju_semua, kumpulan)
+		var silinder_baju := CylinderMesh.new()
+		silinder_baju.top_radius = 0.075
+		silinder_baju.bottom_radius = 0.075
+		silinder_baju.height = 0.12
+		silinder_baju.radial_segments = 6
+		silinder_baju.rings = 1
+		_tambah_bahagian(silinder_baju,
+			lengan.transform * Transform3D(Basis(), Vector3(0.0, -0.06, 0.0)),
+			bahu_t, bahan_baju_semua, kumpulan)
+		var kapsul_bawah := CapsuleMesh.new()
+		kapsul_bawah.radius = LENGAN_JEJARI
+		kapsul_bawah.height = separuh_lengan
+		kapsul_bawah.radial_segments = 6
+		kapsul_bawah.rings = 1
+		_tambah_bahagian(kapsul_bawah,
+			lengan.transform * siku.transform * Transform3D(Basis(),
+				Vector3(0.0, -separuh_lengan * 0.5, 0.0)),
+			lengan_t, bahan_baju_semua, kumpulan)
+		var sfera_tangan := SphereMesh.new()
+		sfera_tangan.radius = 0.035
+		sfera_tangan.height = 0.07
+		sfera_tangan.radial_segments = 6
+		sfera_tangan.rings = 3
+		_tambah_bahagian(sfera_tangan,
+			lengan.transform * siku.transform * Transform3D(Basis(),
+				Vector3(0.0, -separuh_lengan, 0.0)),
+			lengan_t, bahan_kulit, kumpulan)
+
+	# Kaki: peha ikut tulang peha, betis ikut tulang betis, kasut ikut tulang
+	# kasut. Kasut sfera ditekan rata kekal di bawah kaki.
+	for sisi in [-1.0, 1.0]:
+		var kaki := _kaki_kiri if sisi < 0.0 else _kaki_kanan
+		var lutut := _lutut_kiri if sisi < 0.0 else _lutut_kanan
+		var kasut := _kasut_kiri if sisi < 0.0 else _kasut_kanan
+		var peha_t := b_peha_kiri if sisi < 0.0 else b_peha_kanan
+		var betis_t := b_betis_kiri if sisi < 0.0 else b_betis_kanan
+		var kasut_t := b_kasut_kiri if sisi < 0.0 else b_kasut_kanan
+		var kapsul_peha := CapsuleMesh.new()
+		kapsul_peha.radius = KAKI_JEJARI
+		kapsul_peha.height = PEHA_TINGGI
+		kapsul_peha.radial_segments = 6
+		kapsul_peha.rings = 1
+		_tambah_bahagian(kapsul_peha,
+			kaki.transform * Transform3D(Basis(), Vector3(0.0, PEHA_KEDUDUKAN, 0.0)),
+			peha_t, bahan_seluar, kumpulan)
+		var kapsul_betis := CapsuleMesh.new()
+		kapsul_betis.radius = KAKI_JEJARI
+		kapsul_betis.height = BETIS_TINGGI
+		kapsul_betis.radial_segments = 6
+		kapsul_betis.rings = 1
+		_tambah_bahagian(kapsul_betis,
+			kaki.transform * lutut.transform * Transform3D(Basis(),
+				Vector3(0.0, BETIS_KEDUDUKAN, 0.0)),
+			betis_t, bahan_seluar, kumpulan)
+		var sfera_kasut := SphereMesh.new()
+		sfera_kasut.radius = 0.06
+		sfera_kasut.height = 0.06
+		sfera_kasut.radial_segments = 6
+		sfera_kasut.rings = 3
+		_tambah_bahagian(sfera_kasut,
+			kaki.transform * lutut.transform * kasut.transform * Transform3D(
+				Basis().scaled(Vector3(1.0, 1.0, 1.3333)), Vector3.ZERO),
+			kasut_t, bahan_kasut, kumpulan)
+
+	# Satu ArrayMesh, satu MeshInstance3D, beberapa permukaan ikut bahan.
+	var mesh_gab := ArrayMesh.new()
+	for k in kumpulan:
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = k.vert
+		arr[Mesh.ARRAY_NORMAL] = k.norm
+		arr[Mesh.ARRAY_TEX_UV] = k.uv
+		arr[Mesh.ARRAY_BONES] = k.tulang
+		arr[Mesh.ARRAY_WEIGHTS] = k.berat
+		arr[Mesh.ARRAY_INDEX] = k.indeks
+		mesh_gab.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mesh_gab.surface_set_material(mesh_gab.get_surface_count() - 1, k.bahan)
+		_jumlah_poligon += int(k.indeks.size() / 3.0)
+	_mesh_gabung = MeshInstance3D.new()
+	_mesh_gabung.name = "BadanGabung"
+	_mesh_gabung.mesh = mesh_gab
+	_mesh_gabung.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	badan.add_child(_mesh_gabung)
+	_mesh_gabung.skeleton = _mesh_gabung.get_path_to(_rangka)
+	_mesh_gabung.skin = kulit
 
 
-## Satu kaki: pangsi pinggul di 0.47 m, peha, pangsi lutut di 0.28 m, betis
-## dan kasut. Kaki berputar dari pinggul dan bengkok dari lutut, bukan dari
-## tengah mesh, jadi langkah nampak seperti kaki manusia.
-func _buat_kaki(ibu: Node3D, nama: String, x: float, nama_lutut: String,
-		bahan_seluar: StandardMaterial3D,
-		bahan_kasut: StandardMaterial3D) -> Node3D:
+## Tambah satu tulang rehat. `pos` ialah kedudukan dalam ruang ibu bapa dan
+## `sudut_z` darjah putaran pada paksi z, sama seperti nod pemandu.
+func _tambah_tulang(rangka: Skeleton3D, nama: String, induk: int,
+		pos: Vector3, sudut_z: float) -> int:
+	var idx := rangka.get_bone_count()
+	rangka.add_bone(nama)
+	if induk >= 0:
+		rangka.set_bone_parent(idx, induk)
+	var putar := Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(sudut_z))
+	rangka.set_bone_rest(idx, Transform3D(putar, pos))
+	rangka.set_bone_pose(idx, Transform3D(putar, pos))
+	_tulang[nama] = idx
+	return idx
+
+
+## Kumpulan vertex bagi satu bahan. Kumpulan dicipta sekali sahaja.
+func _kumpulan_bahan(kumpulan: Array, bahan: Material) -> KumpulanMesh:
+	for k in kumpulan:
+		if k.bahan == bahan:
+			return k
+	var baharu := KumpulanMesh.new()
+	baharu.bahan = bahan
+	kumpulan.append(baharu)
+	return baharu
+
+
+## Salin satu mesh asas ke kumpulan, dengan transform dan berat tulang 1.0.
+func _tambah_bahagian(mesh: Mesh, xform: Transform3D, tulang: int,
+		bahan: Material, kumpulan: Array) -> void:
+	var k := _kumpulan_bahan(kumpulan, bahan)
+	var arr := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var indeks: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var asas := k.vert.size()
+	var putar := xform.basis.inverse().transposed()
+	for i in v.size():
+		k.vert.append(xform * v[i])
+		k.norm.append((putar * n[i]).normalized() if i < n.size() else Vector3.UP)
+		k.uv.append(uv[i] if i < uv.size() else Vector2.ZERO)
+		k.tulang.append(tulang)
+		k.tulang.append(0)
+		k.tulang.append(0)
+		k.tulang.append(0)
+		k.berat.append(1.0)
+		k.berat.append(0.0)
+		k.berat.append(0.0)
+		k.berat.append(0.0)
+	if indeks.is_empty():
+		for i in v.size():
+			k.indeks.append(asas + i)
+	else:
+		for i in indeks.size():
+			k.indeks.append(asas + indeks[i])
+
+
+## Nod pemandu kaki: pangsi pinggul di 0.47 m, pangsi lutut di 0.28 m dan
+## kasut di 0.03 m. Mesh digabung dalam `_buat_tubuh`.
+func _buat_kaki(ibu: Node3D, nama: String, x: float, nama_lutut: String) -> Node3D:
 	var pinggul := Node3D.new()
 	pinggul.name = nama
 	pinggul.position = Vector3(x, BADAN_PINGGUL - _letak_badan.y, 0.0)
 	ibu.add_child(pinggul)
-	var kapsul_peha := CapsuleMesh.new()
-	kapsul_peha.radius = KAKI_JEJARI
-	kapsul_peha.height = PEHA_TINGGI
-	kapsul_peha.radial_segments = 12
-	kapsul_peha.rings = 4
-	var peha := MeshInstance3D.new()
-	peha.name = "KapsulKaki"
-	peha.mesh = kapsul_peha
-	peha.position = Vector3(0.0, PEHA_KEDUDUKAN, 0.0)
-	peha.material_override = bahan_seluar
-	pinggul.add_child(peha)
 	var lutut := Node3D.new()
 	lutut.name = nama_lutut
 	lutut.position = Vector3(0.0, LUTUT_TINGGI - BADAN_PINGGUL, 0.0)
 	pinggul.add_child(lutut)
-	var kapsul_betis := CapsuleMesh.new()
-	kapsul_betis.radius = KAKI_JEJARI
-	kapsul_betis.height = BETIS_TINGGI
-	kapsul_betis.radial_segments = 12
-	kapsul_betis.rings = 4
-	var betis := MeshInstance3D.new()
-	betis.name = "KapsulBetis"
-	betis.mesh = kapsul_betis
-	betis.position = Vector3(0.0, BETIS_KEDUDUKAN, 0.0)
-	betis.material_override = bahan_seluar
-	lutut.add_child(betis)
-	var kotak := BoxMesh.new()
-	kotak.size = Vector3(0.12, 0.06, 0.16)
-	var kasut := MeshInstance3D.new()
+	var kasut := Node3D.new()
 	kasut.name = "Kasut"
-	kasut.mesh = kotak
 	kasut.position = Vector3(0.0, KASUT_KEDUDUKAN, 0.0)
-	kasut.material_override = bahan_kasut
 	lutut.add_child(kasut)
 	return pinggul
 
 
-## Satu lengan: pangsi di bahu (dunia 0.89 m), lengan atas 0.17 m, pangsi
-## siku di tengah, lengan bawah 0.17 m dan tangan sfera di hujung. Siku hanya
-## dibengkokkan semasa menyerang; dalam keadaan biasa siku lurus, jadi tangan
-## kekal di kedudukan yang sama seperti sebelum ini.
-func _buat_lengan(ibu: Node3D, nama: String, x: float,
-		bahan_lengan: StandardMaterial3D,
-		bahan_kulit: StandardMaterial3D) -> Node3D:
+## Nod pemandu lengan: pangsi di bahu (0.89 m), siku di tengah dan tangan di
+## hujung. Mesh digabung dalam `_buat_tubuh`.
+func _buat_lengan(ibu: Node3D, nama: String, x: float) -> Node3D:
 	var pangsi := Node3D.new()
 	pangsi.name = nama
 	pangsi.position = Vector3(x, 0.89 - _letak_badan.y, 0.0)
 	ibu.add_child(pangsi)
-	var separuh := LENGAN_TINGGI * 0.5
-	var kapsul := CapsuleMesh.new()
-	kapsul.radius = LENGAN_JEJARI
-	kapsul.height = separuh
-	kapsul.radial_segments = 12
-	kapsul.rings = 4
-	var lengan := MeshInstance3D.new()
-	lengan.name = "KapsulLengan"
-	lengan.mesh = kapsul
-	lengan.position = Vector3(0.0, -separuh * 0.5, 0.0)
-	lengan.material_override = bahan_lengan
-	pangsi.add_child(lengan)
-	# Lengan baju pendek di bahagian atas lengan, warna baju. Silinder dipakai
-	# kerana kapsul tidak boleh lebih lebar daripada panjangnya.
-	var silinder_baju := CylinderMesh.new()
-	silinder_baju.top_radius = 0.075
-	silinder_baju.bottom_radius = 0.075
-	silinder_baju.height = 0.12
-	silinder_baju.radial_segments = 12
-	silinder_baju.rings = 1
-	var lengan_baju := MeshInstance3D.new()
-	lengan_baju.name = "LenganBaju"
-	lengan_baju.mesh = silinder_baju
-	lengan_baju.position = Vector3(0.0, -0.06, 0.0)
-	lengan_baju.material_override = bahan_lengan
-	pangsi.add_child(lengan_baju)
 	var siku := Node3D.new()
 	siku.name = "Siku"
-	siku.position = Vector3(0.0, -separuh, 0.0)
+	siku.position = Vector3(0.0, -LENGAN_TINGGI * 0.5, 0.0)
 	pangsi.add_child(siku)
-	var kapsul_bawah := CapsuleMesh.new()
-	kapsul_bawah.radius = LENGAN_JEJARI
-	kapsul_bawah.height = separuh
-	kapsul_bawah.radial_segments = 12
-	kapsul_bawah.rings = 4
-	var lengan_bawah := MeshInstance3D.new()
-	lengan_bawah.name = "KapsulLenganBawah"
-	lengan_bawah.mesh = kapsul_bawah
-	lengan_bawah.position = Vector3(0.0, -separuh * 0.5, 0.0)
-	lengan_bawah.material_override = bahan_lengan
-	siku.add_child(lengan_bawah)
-	var sfera := SphereMesh.new()
-	sfera.radius = 0.035
-	sfera.height = 0.07
-	var tangan := MeshInstance3D.new()
+	var tangan := Node3D.new()
 	tangan.name = "Tangan"
-	tangan.mesh = sfera
-	tangan.position = Vector3(0.0, -separuh, 0.0)
-	tangan.material_override = bahan_kulit
+	tangan.position = Vector3(0.0, -LENGAN_TINGGI * 0.5, 0.0)
 	siku.add_child(tangan)
 	return pangsi
 
@@ -947,6 +1112,49 @@ func _kemas_gerak(delta: float) -> void:
 		_kepala.position.y = KEPALA_KEDUDUKAN.y - ombak
 
 
+## Salin putaran nod pemandu ke tulang rangka setiap frame. Tulang statik
+## (root, pinggul, tulang belakang) kekal pada pose rehat. Badan dan kepala
+## masih bergerak melalui nod Badan sendiri, jadi roboh dan slash tidak berubah.
+func _kemas_tulang() -> void:
+	if _rangka == null:
+		return
+	var root := Transform3D(Basis(), Vector3(0.0, -_letak_badan.y, 0.0))
+	var pinggul := Transform3D(Basis(),
+		Vector3(0.0, BADAN_PINGGUL - _letak_badan.y, 0.0))
+	var belakang := pinggul
+	var kepala := belakang * Transform3D(Basis(),
+		Vector3(0.0, BAHU_CAMFER_KEDUDUKAN - BADAN_PINGGUL, 0.0))
+	_rangka.set_bone_pose(_tulang["root"], root)
+	_rangka.set_bone_pose(_tulang["pinggul"], root.affine_inverse() * pinggul)
+	_rangka.set_bone_pose(_tulang["tulang_belakang"],
+		pinggul.affine_inverse() * belakang)
+	_rangka.set_bone_pose(_tulang["kepala"], belakang.affine_inverse() * kepala)
+	for sisi in ["kiri", "kanan"]:
+		var kaki := _kaki_kiri if sisi == "kiri" else _kaki_kanan
+		var lutut := _lutut_kiri if sisi == "kiri" else _lutut_kanan
+		var kasut := _kasut_kiri if sisi == "kiri" else _kasut_kanan
+		var peha := kaki.transform
+		var betis := peha * lutut.transform
+		var kaki_kasut := betis * kasut.transform
+		_rangka.set_bone_pose(_tulang["peha_" + sisi],
+			pinggul.affine_inverse() * peha)
+		_rangka.set_bone_pose(_tulang["betis_" + sisi],
+			peha.affine_inverse() * betis)
+		_rangka.set_bone_pose(_tulang["kasut_" + sisi],
+			betis.affine_inverse() * kaki_kasut)
+		var lengan := _lengan_kiri if sisi == "kiri" else _lengan_kanan
+		var siku := _siku_kiri if sisi == "kiri" else _siku_kanan
+		var bahu := lengan.transform
+		var lengan_bawah := bahu * siku.transform
+		_rangka.set_bone_pose(_tulang["bahu_" + sisi],
+			belakang.affine_inverse() * bahu)
+		_rangka.set_bone_pose(_tulang["lengan_" + sisi],
+			bahu.affine_inverse() * lengan_bawah)
+	if _kepala_mesh != null and _kepala != null:
+		_kepala_mesh.position.y = _kepala.position.y \
+			- (BAHU_CAMFER_KEDUDUKAN - _letak_badan.y)
+
+
 ## Hayunan tangan kanan dari pangsi bahu, tiga fasa dalam 0.45 saat:
 ## 1. angkat: bahu ke belakang 40 darjah dan naik 35 darjah, siku bengkok 15.
 ## 2. hayun laju: bahu ke hadapan 75 darjah dan turun ke 0, siku lurus.
@@ -984,18 +1192,30 @@ func _hayun_lengan_kanan() -> void:
 ## Kepala anak patung: sfera kulit dengan slot muka, rambut dan baju. Tiada
 ## leher; bahagian bawah sfera di 0.895 m masuk 0.015 m ke dalam badan supaya
 ## bersambung. Saiz: 0.32 x 0.37 x 0.335 m.
-## Semua bahagian anak kepada Badan supaya ikut pusingan dan condong badan,
-## dan semuanya menghala ke hadapan watak (-Z tempatan), bukan ke kamera.
+## Muka dan rambut guna shader sendiri, jadi ia kekal sebagai nod anak tulang
+## kepala (`BoneAttachment3D`) dan bukan sebahagian mesh gabungan.
 func _buat_kepala() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
-	if badan == null or badan.get_node_or_null("Kepala") != null:
+	if badan == null or _rangka == null \
+			or badan.get_node_or_null("Kepala") != null:
 		return
 
+	# Nod pemandu kepala: hanya mengawal kedudukan bertentang ombak badan.
 	var kepala := Node3D.new()
 	kepala.name = "Kepala"
 	kepala.position = KEPALA_KEDUDUKAN
 	badan.add_child(kepala)
 	_kepala = kepala
+
+	_pegang_kepala = BoneAttachment3D.new()
+	_pegang_kepala.name = "PegangKepala"
+	_rangka.add_child(_pegang_kepala)
+	_pegang_kepala.bone_name = "kepala"
+	_kepala_mesh = Node3D.new()
+	_kepala_mesh.name = "KepalaMesh"
+	_kepala_mesh.position = Vector3(0.0, KEPALA_KEDUDUKAN.y
+		- (BAHU_CAMFER_KEDUDUKAN - _letak_badan.y), 0.0)
+	_pegang_kepala.add_child(_kepala_mesh)
 
 	# Sfera kepala. Jejari sfera dalam meter supaya shader boleh guna VERTEX
 	# terus; skala z kecil cuma jadikan kepala 0.38 m dalam.
@@ -1020,7 +1240,7 @@ func _buat_kepala() -> void:
 		bahan_kulit.albedo_color = WARNA_KULIT.srgb_to_linear()
 		bahan_kulit.roughness = 1.0
 		mesh_kepala.material_override = bahan_kulit
-	kepala.add_child(mesh_kepala)
+	_kepala_mesh.add_child(mesh_kepala)
 
 	# Lapisan rambut: sfera kedua, sedikit lebih besar, shader unjuran sama.
 	var bahan_rambut := _bahan_unjuran("res://shader/rambut.gdshader",
@@ -1039,7 +1259,7 @@ func _buat_kepala() -> void:
 		mesh_rambut.scale = Vector3(1.0, 1.0, nisbah_dalam)
 		mesh_rambut.material_override = bahan_rambut
 		mesh_rambut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		kepala.add_child(mesh_rambut)
+		_kepala_mesh.add_child(mesh_rambut)
 
 
 ## Bahan unjuran untuk satu PNG bahagian. `kali` membesarkan kawasan unjuran
@@ -1204,6 +1424,7 @@ func _process(delta: float) -> void:
 		return
 
 	_kemas_gerak(delta)
+	_kemas_tulang()
 	_ikut_tangan()
 	_kemas_tenaga(delta)
 
@@ -1350,19 +1571,18 @@ func _kena_serangan(dari: Node3D, jumlah: float) -> void:
 		_roboh()
 
 
-## Kilat merah sekejap pada badan bila kena serangan.
+## Kilat merah sekejap pada mesh badan bila kena serangan.
 func _kilat_merah() -> void:
-	var mi := get_node_or_null("Badan/BentukBadan") as MeshInstance3D
-	if mi == null:
+	if _mesh_gabung == null:
 		return
-	var asal := mi.get_surface_override_material(0)
+	var asal := _mesh_gabung.material_override
 	var merah := StandardMaterial3D.new()
 	merah.albedo_color = Color(1.0, 0.2, 0.2)
 	merah.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi.set_surface_override_material(0, merah)
+	_mesh_gabung.material_override = merah
 	await get_tree().create_timer(0.1).timeout
-	if is_instance_valid(mi):
-		mi.set_surface_override_material(0, asal)
+	if is_instance_valid(_mesh_gabung):
+		_mesh_gabung.material_override = asal
 
 
 ## Roboh: berhenti, jatuh mengiring, kekal dalam scene.

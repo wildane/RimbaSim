@@ -21,33 +21,6 @@ size = Vector2(30, 30)
 albedo_color = Color(0.3, 0.48, 0.24, 1)
 roughness = 0.95
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_badan"]
-top_radius = 0.19
-bottom_radius = 0.145
-height = 0.38
-radial_segments = 16
-rings = 1
-
-[sub_resource type="StandardMaterial3D" id="Material_pemain"]
-albedo_color = Color(0.2, 0.42, 0.75, 1)
-roughness = 0.7
-
-[sub_resource type="StandardMaterial3D" id="Material_pemain2"]
-albedo_color = Color(0.78, 0.45, 0.18, 1)
-roughness = 0.7
-
-[sub_resource type="StandardMaterial3D" id="Material_npc1"]
-albedo_color = Color(0.55, 0.57, 0.6, 1)
-roughness = 0.8
-
-[sub_resource type="StandardMaterial3D" id="Material_npc2"]
-albedo_color = Color(0.35, 0.6, 0.35, 1)
-roughness = 0.8
-
-[sub_resource type="StandardMaterial3D" id="Material_npc3"]
-albedo_color = Color(0.42, 0.55, 0.5, 1)
-roughness = 0.8
-
 [sub_resource type="BoxMesh" id="BoxMesh_barang"]
 size = Vector3(0.3, 0.3, 0.3)
 
@@ -108,11 +81,6 @@ script = ExtResource("1_pemain")
 [node name="Badan" type="Node3D" parent="Watak/Pemain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
-[node name="BentukBadan" type="MeshInstance3D" parent="Watak/Pemain/Badan"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, -0.03, 0)
-mesh = SubResource("CylinderMesh_badan")
-surface_material_override/0 = SubResource("Material_pemain")
-
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
 visible = false
@@ -126,11 +94,6 @@ script = ExtResource("1_pemain")
 
 [node name="Badan" type="Node3D" parent="Watak/Pemain2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
-
-[node name="BentukBadan" type="MeshInstance3D" parent="Watak/Pemain2/Badan"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, -0.03, 0)
-mesh = SubResource("CylinderMesh_badan")
-surface_material_override/0 = SubResource("Material_pemain2")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
@@ -147,11 +110,6 @@ kerosakan = 5.0
 [node name="Badan" type="Node3D" parent="Watak/Npc1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
-[node name="BentukBadan" type="MeshInstance3D" parent="Watak/Npc1/Badan"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, -0.03, 0)
-mesh = SubResource("CylinderMesh_badan")
-surface_material_override/0 = SubResource("Material_npc1")
-
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Npc1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
 visible = false
@@ -167,11 +125,6 @@ kerosakan = 5.0
 [node name="Badan" type="Node3D" parent="Watak/Npc2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
-[node name="BentukBadan" type="MeshInstance3D" parent="Watak/Npc2/Badan"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, -0.03, 0)
-mesh = SubResource("CylinderMesh_badan")
-surface_material_override/0 = SubResource("Material_npc2")
-
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Npc2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
 visible = false
@@ -186,11 +139,6 @@ kerosakan = 5.0
 
 [node name="Badan" type="Node3D" parent="Watak/Npc3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
-
-[node name="BentukBadan" type="MeshInstance3D" parent="Watak/Npc3/Badan"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, -0.03, 0)
-mesh = SubResource("CylinderMesh_badan")
-surface_material_override/0 = SubResource("Material_npc3")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Npc3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
