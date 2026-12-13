@@ -31,8 +31,9 @@ signal watak_dipilih(watak: Node3D)
 @export var kepekaan_putar := 0.006
 ## Jari bergerak lebih daripada ini = seret, bukan tap.
 @export var had_gerak_tap := 12.0
-## Ketinggian titik fokus dari tanah.
-@export var tinggi_sasaran := 0.9
+## Ketinggian titik fokus dari tanah. Watak kini 1.25 m tinggi, jadi fokus
+## diturunkan sedikit supaya watak masih di tengah skrin.
+@export var tinggi_sasaran := 0.85
 ## Satah tanah untuk tap.
 @export var paras_tanah := 0.0
 ## Jejari kotak watak untuk tujuan tap pilih (sedikit lebih besar).

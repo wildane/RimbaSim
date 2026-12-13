@@ -5,10 +5,11 @@ render_mode unshaded, cull_back;
 // daripada kepala. Bahagian depan guna tekstur PNG; bahagian belakang dan
 // ubun guna warna rambut pejal supaya tiada jalur regang.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
-uniform float lebar = 0.273;
-uniform float tinggi = 0.2205;
+// Skala 0.9 daripada nilai lama, ikut kepala baharu 0.32 x 0.37 x 0.335 m.
+uniform float lebar = 0.2457;
+uniform float tinggi = 0.19845;
 // Anjak UV menegak: naikkan bangs supaya mata tidak tertutup.
-uniform float anjak = 0.113;
+uniform float anjak = 0.1017;
 // Warna darab untuk variasi NPC. Putih = warna asal PNG.
 uniform vec3 warna = vec3(1.0);
 // Warna pejal untuk belakang dan ubun, disampel daripada PNG rambut.
@@ -30,9 +31,9 @@ void fragment() {
 		dalam = 0.0;
 	}
 	// Peralihan ke belakang bermula sedikit ke hadapan sisi kepala.
-	float belakang = smoothstep(-0.02, 0.06, pos_tempatan.z);
+	float belakang = smoothstep(-0.018, 0.054, pos_tempatan.z);
 	// Di ubun, unjuran mengecil jadi lingkaran; guna warna pejal.
-	float ubun = smoothstep(0.13, 0.19, pos_tempatan.y);
+	float ubun = smoothstep(0.117, 0.171, pos_tempatan.y);
 	float pejal = max(belakang, ubun);
 	float tampil = mix(c.a * dalam, 1.0, pejal);
 	if (tampil < 0.5) {

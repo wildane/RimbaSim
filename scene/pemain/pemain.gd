@@ -19,12 +19,6 @@ const HAD_INVENTORI := 8
 ## Kedudukan dan sudut asas senjata di tangan kanan watak.
 const SUDUT_SENJATA_ASAS := Vector3(-20.0, 0.0, 0.0)
 const KEDUDUKAN_SENJATA_ASAS := Vector3(0.226, 0.552, -0.02)
-## Pangsi bergerak ke depan (-Z tempatan) semasa ayun penuh, ikut arah hadapan
-## watak. Kayu lebih pendek, jadi pangsi bergerak lebih jauh.
-const KEDUDUKAN_SERANG_PEDANG := Vector3(0.30, 0.95, -0.55)
-const KEDUDUKAN_SERANG_KAYU := Vector3(0.30, 0.90, -0.65)
-## Hujung senjata menghala ke depan dan ke bawah pada ayunan penuh.
-const SUDUT_SERANG := Vector3(-130.0, 25.0, 0.0)
 
 @export var kelajuan_jalan := 3.0
 @export var kelajuan_lari := 6.0
@@ -90,10 +84,15 @@ var _kasut_kiri: Node3D
 var _kasut_kanan: Node3D
 var _lengan_kiri: Node3D
 var _lengan_kanan: Node3D
+var _siku_kiri: Node3D
+var _siku_kanan: Node3D
 var _tangan_kiri: Node3D
 var _tangan_kanan: Node3D
 var _kepala: Node3D
 var _tween_lengan: Tween
+## Baki masa hayunan serangan dan sama ada kaki perlu terus berjalan.
+var _hayun_baki := 0.0
+var _hayun_jalan := false
 ## Fasa kitaran langkah (radian), baki masa langkah dan campuran lembut 0..1.
 var _fasa_langkah := 0.0
 var _masa_langkah := 0.0
@@ -108,8 +107,8 @@ var _pegangan_kiri := Transform3D.IDENTITY
 
 ## Watak ringkas: badan, kaki, kasut, lengan dan kepala berbingkai anak patung.
 ## Tiada leher: bahagian bawah kepala masuk 0.03 m ke dalam badan. Tinggi penuh
-## 1.30 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m ke
-## 0.91 m, kepala sfera 0.42 m dari 0.88 m ke 1.30 m. Semua guna mesh asas
+## 1.25 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m ke
+## 0.91 m, kepala sfera 0.37 m dari 0.88 m ke 1.25 m. Semua guna mesh asas
 ## Godot dan tiada tulang.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
 ## Badan: bahu 0.38 m lebar, 0.22 m dalam, pinggul mengecil ke 0.29 m.
@@ -128,7 +127,8 @@ const BETIS_TINGGI := 0.26
 const BETIS_KEDUDUKAN := -0.11
 ## Kasut: pusat 0.03 m dari tanah.
 const KASUT_KEDUDUKAN := -0.25
-## Lengan: bahu 0.89 m, kapsul 0.34 m, tangan sfera 0.07 m.
+## Lengan: bahu 0.89 m, dua bahagian 0.17 m dengan siku di tengah, tangan
+## sfera 0.07 m di hujung.
 const LENGAN_JARAK := 0.19
 const LENGAN_TINGGI := 0.34
 const LENGAN_JEJARI := 0.055
@@ -156,20 +156,22 @@ const NAFAS_MASA := 3.0
 const NAFAS_AYUN := 2.0
 
 
-const KEPALA_LEBAR := 0.36
-const KEPALA_TINGGI := 0.42
-const KEPALA_DALAM := 0.38
-const KEPALA_KEDUDUKAN := Vector3(0.0, 0.40, 0.0)
+const KEPALA_LEBAR := 0.32
+const KEPALA_TINGGI := 0.37
+const KEPALA_DALAM := 0.335
+## Pusat kepala di 1.065 m: 0.88 m hingga 1.25 m, bawahnya masuk 0.03 m ke
+## dalam badan di 0.91 m.
+const KEPALA_KEDUDUKAN := Vector3(0.0, 0.375, 0.0)
 ## Warna kulit kosong pada kepala, disampel daripada face_01.png.
 const WARNA_KULIT := Color8(251, 245, 230)
-## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.26 m dan separuh
-## tinggi 0.21 m. Kepala PNG dalam imej (360/512 lebar) jadi tepat 0.36 m.
-const MUKA_LEBAR := 0.26
-const MUKA_TINGGI := 0.21
-## Lapisan rambut: sfera 1.05 kali kepala, tekstur dinaikkan 0.113 UV supaya
+## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.234 m dan separuh
+## tinggi 0.189 m, iaitu 0.9 kali saiz kepala lama supaya muka tidak terkeluar.
+const MUKA_LEBAR := 0.234
+const MUKA_TINGGI := 0.189
+## Lapisan rambut: sfera 1.05 kali kepala, tekstur dinaikkan 0.1017 UV supaya
 ## bangs duduk di atas mata.
 const RAMBUT_BESAR := 1.05
-const RAMBUT_ANJAK := 0.113
+const RAMBUT_ANJAK := 0.1017
 ## Warna pejal di belakang dan ubun rambut, disampel daripada PNG rambut.
 const WARNA_RAMBUT := Color8(232, 160, 92)
 ## Baju: warna biru utama #2A7BC8 untuk lengan dan bahu.
@@ -196,11 +198,20 @@ const BUSUR_LEBAR := 0.03
 const BUSUR_SEGMEN := 12
 
 # Jejak bilah: riwayat kedudukan hujung senjata, dibina semula setiap frame.
+# Ia hidup sepanjang hayunan serangan (0.45 saat).
 const JEJAK_BILANGAN := 10
 const JEJAK_HIDUP := 0.28
 const JEJAK_SELANG := 0.02
 const JEJAK_LEBAR := 0.06
-const JEJAK_MASA := 0.26
+const JEJAK_MASA := 0.45
+## Hayunan serangan: 0.45 saat, tiga fasa 0.14 + 0.16 + 0.15. Kena pada
+## sasaran 0.18 saat selepas mula, iaitu di tengah fasa hayun.
+const HAYUN_MASA := 0.45
+const HAYUN_ANGKAT := 0.14
+const HAYUN_LENCONG := 0.16
+const HAYUN_IKUT := 0.05
+const HAYUN_BALIK := 0.10
+const HAYUN_KENA := 0.18
 var _jejak: MeshInstance3D
 var _bahan_jejak: ShaderMaterial
 var _titik_pos: Array[Vector3] = []
@@ -463,8 +474,9 @@ func _ikut_tangan() -> void:
 	_pangsi_senjata.global_transform = tangan.global_transform * pegang
 
 
-## Ayun tiga fasa (jumlah 0.38 s). Pangsi bergerak ke depan supaya hujung
-## senjata sampai ke arah musuh, bukan melintang di sisi badan sahaja.
+## Hayunan senjata tiga fasa (jumlah 0.45 s). Senjata tidak bergerak sendiri:
+## ia ikut tangan kanan yang berputar dari pangsi bahu, jadi hujung bilah
+## melukis lengkok penuh dan jejak bilah ikut hujung senjata.
 ## Tanpa senjata, badan bergerak sedikit supaya serangan masih nampak.
 func _ayun_senjata() -> void:
 	# Busur tidak diayun seperti bilah: ia kekal di hadapan menghala sasaran,
@@ -475,29 +487,11 @@ func _ayun_senjata() -> void:
 	if _pangsi_senjata != null and _pangsi_senjata.visible:
 		if _tween_senjata != null and _tween_senjata.is_valid():
 			_tween_senjata.kill()
-		_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
-		_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
-		var sasaran := KEDUDUKAN_SERANG_PEDANG \
-			if senjata_dilengkapkan == "pedang" else KEDUDUKAN_SERANG_KAYU
-		_ayun_badan()
-		_angkat_tangan_kanan()
-		_tween_senjata = create_tween()
-		_tween_senjata.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		# Fasa 1: angkat dan tarik sedikit ke belakang, pangsi dekat badan.
-		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
-			Vector3(-42.0, -22.0, -12.0), 0.10)
-		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
-			_letak_senjata(Vector3(0.28, 0.70, -0.05)), 0.10)
-		# Fasa 2: pangsi ke depan, senjata swing ke bawah dan ke depan.
-		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
-			SUDUT_SERANG, 0.14)
-		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
-			_letak_senjata(sasaran), 0.14)
-		# Fasa 3: balik perlahan ke tempat asal.
-		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
-			SUDUT_SENJATA_ASAS, 0.14)
-		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
-			_letak_senjata(KEDUDUKAN_SENJATA_ASAS), 0.14)
+		# Kaki terus berjalan kalau watak memang sedang berjalan.
+		_hayun_baki = HAYUN_MASA
+		_hayun_jalan = _campuran > 0.5
+		_ayun_badan_slash()
+		_hayun_lengan_kanan()
 		_mula_jejak()
 		return
 	var badan := get_node_or_null("Badan") as Node3D
@@ -610,9 +604,39 @@ func _letak_senjata(titik: Vector3) -> Vector3:
 	return titik - _letak_badan
 
 
-## Badan berpusing ikut ayunan senjata: sedikit ke belakang, kemudian ke depan
-## ke arah musuh dengan condong dan anjakan kecil, lalu balik. Masa sama dengan
-## ayunan senjata supaya kedua-duanya serentak.
+## Badan berpusing ikut hayunan bilah: ke belakang 12 darjah semasa angkat,
+## kemudian ke depan 18 darjah dengan satu langkah kecil 0.08 m, lalu balik.
+## Masa sama dengan hayunan tangan supaya kedua-duanya serentak.
+func _ayun_badan_slash() -> void:
+	var badan := get_node_or_null("Badan") as Node3D
+	if badan == null:
+		return
+	if _tween_badan != null and _tween_badan.is_valid():
+		_tween_badan.kill()
+	badan.rotation_degrees = Vector3.ZERO
+	badan.position = _badan_asas
+	_tween_badan = create_tween()
+	_tween_badan.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Fasa 1: angkat pedang, badan pusing sedikit ke belakang.
+	_tween_badan.tween_property(badan, "rotation_degrees:y", -12.0,
+		HAYUN_ANGKAT)
+	# Fasa 2: hayun laju ke hadapan dan melangkah 0.08 m ke depan.
+	_tween_badan.tween_property(badan, "rotation_degrees:y", 18.0,
+		HAYUN_LENCONG)
+	_tween_badan.parallel().tween_property(badan, "position",
+		_badan_asas + Vector3(0.0, 0.0, -0.08), HAYUN_LENCONG)
+	# Fasa 3: ikut lajak sedikit, kemudian balik lembut ke asal.
+	_tween_badan.tween_property(badan, "rotation_degrees:y", 22.0,
+		HAYUN_IKUT)
+	_tween_badan.tween_property(badan, "rotation_degrees:y", 0.0,
+		HAYUN_BALIK)
+	_tween_badan.parallel().tween_property(badan, "position", _badan_asas,
+		HAYUN_BALIK)
+
+
+## Badan berpusing sedikit ke belakang, kemudian ke depan ke arah musuh dengan
+## condong dan anjakan kecil, lalu balik. Dipakai untuk busur dan serangan
+## tanpa senjata.
 func _ayun_badan() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null:
@@ -690,8 +714,10 @@ func _buat_tubuh() -> void:
 		bahan_baju_semua, bahan_kulit)
 	_lengan_kanan = _buat_lengan(badan, "LenganKanan", LENGAN_JARAK,
 		bahan_baju_semua, bahan_kulit)
-	_tangan_kiri = _lengan_kiri.get_node("Tangan") as Node3D
-	_tangan_kanan = _lengan_kanan.get_node("Tangan") as Node3D
+	_siku_kiri = _lengan_kiri.get_node("Siku") as Node3D
+	_siku_kanan = _lengan_kanan.get_node("Siku") as Node3D
+	_tangan_kiri = _lengan_kiri.get_node("Siku/Tangan") as Node3D
+	_tangan_kanan = _lengan_kanan.get_node("Siku/Tangan") as Node3D
 	# Kedua-dua lengan tergantung ke bawah, sedikit keluar dari badan.
 	_lengan_kiri.rotation_degrees = Vector3(0.0, 0.0, -LENGAN_SUDUT)
 	_lengan_kanan.rotation_degrees = Vector3(0.0, 0.0, LENGAN_SUDUT)
@@ -757,7 +783,10 @@ func _buat_kaki(ibu: Node3D, nama: String, x: float, nama_lutut: String,
 	return pinggul
 
 
-## Satu lengan: pangsi di bahu (dunia 0.83 m), kapsul 0.34 m dan tangan sfera.
+## Satu lengan: pangsi di bahu (dunia 0.89 m), lengan atas 0.17 m, pangsi
+## siku di tengah, lengan bawah 0.17 m dan tangan sfera di hujung. Siku hanya
+## dibengkokkan semasa menyerang; dalam keadaan biasa siku lurus, jadi tangan
+## kekal di kedudukan yang sama seperti sebelum ini.
 func _buat_lengan(ibu: Node3D, nama: String, x: float,
 		bahan_lengan: StandardMaterial3D,
 		bahan_kulit: StandardMaterial3D) -> Node3D:
@@ -765,15 +794,16 @@ func _buat_lengan(ibu: Node3D, nama: String, x: float,
 	pangsi.name = nama
 	pangsi.position = Vector3(x, 0.89 - _letak_badan.y, 0.0)
 	ibu.add_child(pangsi)
+	var separuh := LENGAN_TINGGI * 0.5
 	var kapsul := CapsuleMesh.new()
 	kapsul.radius = LENGAN_JEJARI
-	kapsul.height = LENGAN_TINGGI
+	kapsul.height = separuh
 	kapsul.radial_segments = 12
 	kapsul.rings = 4
 	var lengan := MeshInstance3D.new()
 	lengan.name = "KapsulLengan"
 	lengan.mesh = kapsul
-	lengan.position = Vector3(0.0, -LENGAN_TINGGI * 0.5, 0.0)
+	lengan.position = Vector3(0.0, -separuh * 0.5, 0.0)
 	lengan.material_override = bahan_lengan
 	pangsi.add_child(lengan)
 	# Lengan baju pendek di bahagian atas lengan, warna baju. Silinder dipakai
@@ -790,15 +820,30 @@ func _buat_lengan(ibu: Node3D, nama: String, x: float,
 	lengan_baju.position = Vector3(0.0, -0.06, 0.0)
 	lengan_baju.material_override = bahan_lengan
 	pangsi.add_child(lengan_baju)
+	var siku := Node3D.new()
+	siku.name = "Siku"
+	siku.position = Vector3(0.0, -separuh, 0.0)
+	pangsi.add_child(siku)
+	var kapsul_bawah := CapsuleMesh.new()
+	kapsul_bawah.radius = LENGAN_JEJARI
+	kapsul_bawah.height = separuh
+	kapsul_bawah.radial_segments = 12
+	kapsul_bawah.rings = 4
+	var lengan_bawah := MeshInstance3D.new()
+	lengan_bawah.name = "KapsulLenganBawah"
+	lengan_bawah.mesh = kapsul_bawah
+	lengan_bawah.position = Vector3(0.0, -separuh * 0.5, 0.0)
+	lengan_bawah.material_override = bahan_lengan
+	siku.add_child(lengan_bawah)
 	var sfera := SphereMesh.new()
 	sfera.radius = 0.035
 	sfera.height = 0.07
 	var tangan := MeshInstance3D.new()
 	tangan.name = "Tangan"
 	tangan.mesh = sfera
-	tangan.position = Vector3(0.0, -LENGAN_TINGGI, 0.0)
+	tangan.position = Vector3(0.0, -separuh, 0.0)
 	tangan.material_override = bahan_kulit
-	pangsi.add_child(tangan)
+	siku.add_child(tangan)
 	return pangsi
 
 
@@ -808,6 +853,14 @@ func _buat_lengan(ibu: Node3D, nama: String, x: float,
 func _kemas_gerak(delta: float) -> void:
 	if _kaki_kiri == null or _kaki_kanan == null:
 		return
+	# Semasa menyerang: kalau watak sedang berjalan, kaki terus melangkah di
+	# tempat sampai hayunan habis. Kalau diam, kaki kekal diam.
+	if _hayun_baki > 0.0:
+		_hayun_baki = maxf(0.0, _hayun_baki - delta)
+		if _hayun_jalan:
+			_masa_langkah = maxf(_masa_langkah, 0.1)
+			_fasa_langkah = fmod(_fasa_langkah
+				+ delta * TAU / MASA_KITARAN, TAU)
 	var mahu := 1.0 if _masa_langkah > 0.0 else 0.0
 	_masa_langkah = maxf(0.0, _masa_langkah - delta)
 	_campuran = move_toward(_campuran, mahu, delta / LEMBUT_TUKAR)
@@ -857,23 +910,43 @@ func _kemas_gerak(delta: float) -> void:
 		_kepala.position.y = KEPALA_KEDUDUKAN.y - ombak
 
 
-## Angkat tangan kanan sedikit semasa menyerang, kemudian turun semula.
-func _angkat_tangan_kanan() -> void:
+## Hayunan tangan kanan dari pangsi bahu, tiga fasa dalam 0.45 saat:
+## 1. angkat: bahu ke belakang 40 darjah dan naik 35 darjah, siku bengkok 15.
+## 2. hayun laju: bahu ke hadapan 75 darjah dan turun ke 0, siku lurus.
+## 3. ikut lajak 10 darjah, kemudian campur balik 0.10 saat ke hayunan jalan.
+func _hayun_lengan_kanan() -> void:
 	if _lengan_kanan == null:
 		return
 	if _tween_lengan != null and _tween_lengan.is_valid():
 		_tween_lengan.kill()
-	_lengan_kanan.rotation_degrees = _lengan_kanan_asas
+	var asas := _lengan_kanan_asas
+	_lengan_kanan.rotation_degrees = asas
+	if _siku_kanan != null:
+		_siku_kanan.rotation_degrees = Vector3.ZERO
 	_tween_lengan = create_tween()
 	_tween_lengan.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Fasa 1: angkat senjata ke belakang dan ke atas, siku bengkok sedikit.
 	_tween_lengan.tween_property(_lengan_kanan, "rotation_degrees",
-		_lengan_kanan_asas + Vector3(-22.0, 0.0, 18.0), 0.12)
+		asas + Vector3(-35.0, -40.0, 0.0), HAYUN_ANGKAT)
+	if _siku_kanan != null:
+		_tween_lengan.parallel().tween_property(_siku_kanan,
+			"rotation_degrees:x", 15.0, HAYUN_ANGKAT)
+	# Fasa 2: hayun ke hadapan 75 darjah dari posisi angkat dan siku lurus.
 	_tween_lengan.tween_property(_lengan_kanan, "rotation_degrees",
-		_lengan_kanan_asas, 0.26)
+		asas + Vector3(0.0, 35.0, 0.0), HAYUN_LENCONG)
+	if _siku_kanan != null:
+		_tween_lengan.parallel().tween_property(_siku_kanan,
+			"rotation_degrees:x", 0.0, HAYUN_LENCONG)
+	# Fasa 3: ikut lajak 10 darjah, kemudian balik lembut 0.10 saat.
+	_tween_lengan.tween_property(_lengan_kanan, "rotation_degrees",
+		asas + Vector3(0.0, 45.0, 0.0), HAYUN_IKUT)
+	_tween_lengan.tween_property(_lengan_kanan, "rotation_degrees", asas,
+		HAYUN_BALIK)
 
 
 ## Kepala anak patung: sfera kulit dengan slot muka, rambut dan baju. Tiada
-## leher; bahagian bawah sfera masuk 0.03 m ke dalam badan supaya bersambung.
+## leher; bahagian bawah sfera di 0.88 m masuk 0.03 m ke dalam badan supaya
+## bersambung. Saiz: 0.32 x 0.37 x 0.335 m.
 ## Semua bahagian anak kepada Badan supaya ikut pusingan dan condong badan,
 ## dan semuanya menghala ke hadapan watak (-Z tempatan), bukan ke kamera.
 func _buat_kepala() -> void:
@@ -1188,8 +1261,19 @@ func _kemas_serangan(delta: float) -> void:
 	if _baki_serang <= 0.0:
 		_baki_serang = masa_serang
 		_ayun_senjata()
-		if sasaran.has_method("_kena_serangan"):
-			sasaran.call("_kena_serangan", self, kerosakan_semasa())
+		_kena_kemudian(sasaran)
+
+
+## Kerosakan hanya dikenakan 0.18 saat selepas hayunan bermula, iaitu di
+## tengah fasa hayun, bukan serta-merta. Jumlah kerosakan diambil pada awal
+## hayunan supaya tukar senjata di tengah hayunan tidak mengubahnya.
+func _kena_kemudian(sasaran: Node3D) -> void:
+	var jumlah := kerosakan_semasa()
+	await get_tree().create_timer(HAYUN_KENA).timeout
+	if keadaan == Keadaan.ROBOH or not is_instance_valid(sasaran):
+		return
+	if sasaran.has_method("_kena_serangan"):
+		sasaran.call("_kena_serangan", self, jumlah)
 
 
 ## Jalan ke barang, kemudian ambil bila cukup dekat.
