@@ -182,7 +182,7 @@ surface_material_override/0 = SubResource("Material_tanda")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.15, 3)
 script = ExtResource("5_barang")
 id = "kayu"
-nama = "Kayu"
+nama = "Wood"
 jenis = "senjata"
 kerosakan = 15.0
 
@@ -193,7 +193,7 @@ surface_material_override/0 = SubResource("Material_kayu")
 [node name="Label" type="Label3D" parent="Barang/Kayu"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 pixel_size = 0.004
-text = "KAYU"
+text = "WOOD"
 font_size = 64
 outline_size = 12
 billboard = 1
@@ -202,7 +202,7 @@ billboard = 1
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.15, -2)
 script = ExtResource("5_barang")
 id = "pedang"
-nama = "Pedang"
+nama = "Sword"
 jenis = "senjata"
 kerosakan = 25.0
 
@@ -213,7 +213,7 @@ surface_material_override/0 = SubResource("Material_pedang")
 [node name="Label" type="Label3D" parent="Barang/Pedang"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 pixel_size = 0.004
-text = "PEDANG"
+text = "SWORD"
 font_size = 64
 outline_size = 12
 billboard = 1
@@ -222,7 +222,7 @@ billboard = 1
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.15, -2)
 script = ExtResource("5_barang")
 id = "ubat"
-nama = "Ubat"
+nama = "Medicine"
 jenis = "ubat"
 
 [node name="Bentuk" type="MeshInstance3D" parent="Barang/Ubat"]
@@ -232,7 +232,7 @@ surface_material_override/0 = SubResource("Material_ubat")
 [node name="Label" type="Label3D" parent="Barang/Ubat"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 pixel_size = 0.004
-text = "UBAT"
+text = "MEDICINE"
 font_size = 64
 outline_size = 12
 billboard = 1
@@ -241,7 +241,7 @@ billboard = 1
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.15, 4)
 script = ExtResource("5_barang")
 id = "batu"
-nama = "Batu"
+nama = "Stone"
 
 [node name="Bentuk" type="MeshInstance3D" parent="Barang/Batu"]
 mesh = SubResource("BoxMesh_barang")
@@ -250,7 +250,7 @@ surface_material_override/0 = SubResource("Material_batu")
 [node name="Label" type="Label3D" parent="Barang/Batu"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 pixel_size = 0.004
-text = "BATU"
+text = "STONE"
 font_size = 64
 outline_size = 12
 billboard = 1

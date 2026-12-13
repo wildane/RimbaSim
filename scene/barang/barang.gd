@@ -3,7 +3,7 @@ extends Node3D
 ## Data disimpan di sini supaya watak hanya perlu salin nilai.
 
 @export var id := "batu"
-@export var nama := "Batu"
+@export var nama := "Stone"
 ## "senjata", "ubat", atau "biasa".
 @export var jenis := "biasa"
 @export var kerosakan := 0.0

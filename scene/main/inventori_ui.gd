@@ -131,7 +131,7 @@ func _lukis_butang() -> void:
 	_butang.draw_rect(Rect2(Vector2.ZERO, saiz), WARNA_BUTANG)
 	_butang.draw_rect(Rect2(0.0, 0.0, saiz.x, 2.0), Color(1, 0.85, 0.3, 0.9))
 	var fon := ThemeDB.fallback_font
-	_butang.draw_string(fon, Vector2(14.0, saiz.y * 0.66), "BEG",
+	_butang.draw_string(fon, Vector2(14.0, saiz.y * 0.66), "BAG",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, WARNA_TEKS)
 
 
@@ -139,13 +139,13 @@ func _lukis_panel() -> void:
 	var saiz := _panel.size
 	_panel.draw_rect(Rect2(Vector2.ZERO, saiz), WARNA_PANEL)
 	var fon := ThemeDB.fallback_font
-	_panel.draw_string(fon, Vector2(14.0, 28.0), "INVENTORI",
+	_panel.draw_string(fon, Vector2(14.0, 28.0), "INVENTORY",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.85, 0.3, 1))
 
 	var senarai := _barang()
 	if senarai.is_empty():
 		_panel.draw_string(fon, Vector2(14.0, TINGGI_KEPALA + 24.0),
-			"Kosong", HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+			"Empty", HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
 			Color(1, 1, 1, 0.6))
 		return
 
