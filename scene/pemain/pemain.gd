@@ -131,12 +131,10 @@ const RAMBUT_BESAR := 1.05
 const RAMBUT_ANJAK := 0.113
 ## Warna pejal di belakang dan ubun rambut, disampel daripada PNG rambut.
 const WARNA_RAMBUT := Color8(232, 160, 92)
-## Baju: warna biru utama #2A7BC8 dan kawasan unjuran 0.34 x 0.44 m.
+## Baju: warna biru utama #2A7BC8 untuk lengan dan bahu.
 const WARNA_BAJU := Color8(42, 123, 200)
-## Seluar: warna zaitun gelap #4A4230 jika PNG seluar tiada.
-const WARNA_SELUAR := Color8(74, 66, 48)
-const BAJU_SAIZ := 0.5
-const BAJU_Z := -0.115
+## Seluar: warna zaitun #5A5140 yang sepadan dengan PNG seluar.
+const WARNA_SELUAR := Color8(90, 81, 64)
 ## Busur dipegang di tangan kiri: pangsi di sisi kiri dekat tangan.
 const KEDUDUKAN_BUSUR := Vector3(-0.226, 0.552, -0.02)
 
@@ -808,7 +806,6 @@ func _buat_kepala() -> void:
 		mesh_rambut.material_override = bahan_rambut
 		mesh_rambut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		kepala.add_child(mesh_rambut)
-	_buat_baju(badan)
 
 
 ## Bahan unjuran untuk satu PNG bahagian. `kali` membesarkan kawasan unjuran
@@ -827,37 +824,6 @@ func _bahan_unjuran(laluan_shader: String, senarai: Array[String],
 	if kali > 1.0:
 		bahan.set_shader_parameter("anjak", RAMBUT_ANJAK)
 	return bahan
-
-
-## Slot baju di depan badan. Tanpa PNG, satah lutsinar kosong dan tidak
-## kelihatan. Untuk isi, tambah "res://assets/baju/baju_01.png" dalam
-## senarai Bahagian.BAJU.
-func _buat_baju(badan: Node3D) -> void:
-	if badan.get_node_or_null("Baju") != null:
-		return
-	var satah := QuadMesh.new()
-	satah.size = Vector2(BAJU_SAIZ, BAJU_SAIZ)
-	var bahan := StandardMaterial3D.new()
-	var tekstur := Bahagian.muat_tekstur(Bahagian.laluan(Bahagian.BAJU, indeks_baju))
-	if tekstur != null:
-		bahan.albedo_texture = tekstur
-		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		bahan.alpha_scissor_threshold = 0.4
-	else:
-		bahan.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
-		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bahan.texture_filter = \
-		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var baju := MeshInstance3D.new()
-	baju.name = "Baju"
-	baju.mesh = satah
-	baju.material_override = bahan
-	baju.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	baju.position = Vector3(0.0, 0.0, BAJU_Z)
-	baju.rotation_degrees.y = 180.0
-	badan.add_child(baju)
 
 
 ## Mesh jejak bilah. Top level supaya titik dunia boleh dipakai terus.
