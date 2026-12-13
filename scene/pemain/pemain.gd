@@ -128,6 +128,12 @@ const RAMBUT_BESAR := 1.05
 const RAMBUT_ANJAK := 0.113
 ## Warna pejal di belakang dan ubun rambut, disampel daripada PNG rambut.
 const WARNA_RAMBUT := Color8(232, 160, 92)
+## Baju: warna biru utama #2A7BC8 dan kawasan unjuran 0.34 x 0.44 m.
+const WARNA_BAJU := Color8(42, 123, 200)
+const BAJU_LEBAR := 0.17
+const BAJU_TINGGI := 0.22
+## Seluar: warna zaitun gelap #4A4230 jika PNG seluar tiada.
+const WARNA_SELUAR := Color8(74, 66, 48)
 const BAJU_SAIZ := 0.5
 const BAJU_Z := -0.115
 ## Busur dipegang di tangan kiri: pangsi di sisi kiri dekat tangan.
@@ -137,8 +143,11 @@ const KEDUDUKAN_BUSUR := Vector3(-0.16, 0.50, -0.02)
 @export var indeks_muka := 0
 @export var indeks_rambut := 0
 @export var indeks_baju := 0
+@export var indeks_seluar := 0
 ## Warna darab untuk rambut. Putih = warna asal PNG.
 @export var warna_rambut := Color(1.0, 1.0, 1.0)
+## Warna darab untuk baju. Putih = warna asal PNG baju.
+@export var rona_baju := Color(1.0, 1.0, 1.0)
 
 const ANAK_PANAH_JALAN := "res://scene/busur/anak_panah.gd"
 ## Saiz busur: separuh panjang 0.45 m, lengkok 0.16 m ke depan.
@@ -580,14 +589,29 @@ func _buat_tubuh() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null or badan.get_node_or_null("KakiKiri") != null:
 		return
-	var warna_baju := Color(0.35, 0.35, 0.35)
 	var bentuk := badan.get_node_or_null("BentukBadan") as MeshInstance3D
-	if bentuk != null:
-		var bahan_baju := bentuk.get_surface_override_material(0) as StandardMaterial3D
-		if bahan_baju != null:
-			warna_baju = bahan_baju.albedo_color
-	var bahan_seluar := _bahan_warna(warna_baju.darkened(0.4))
-	var bahan_baju_semua := _bahan_warna(warna_baju)
+	# Baju: unjur PNG pada depan badan. Tanpa PNG, badan kekal warna pejal
+	# daripada bahan scene.
+	var tekstur_baju := Bahagian.muat_tekstur(Bahagian.laluan(Bahagian.BAJU, indeks_baju))
+	if bentuk != null and tekstur_baju != null:
+		var bahan_unjur := ShaderMaterial.new()
+		bahan_unjur.shader = load("res://shader/baju.gdshader")
+		bahan_unjur.set_shader_parameter("tex", tekstur_baju)
+		bahan_unjur.set_shader_parameter("warna_baju", WARNA_BAJU)
+		bahan_unjur.set_shader_parameter("warna", rona_baju)
+		bahan_unjur.set_shader_parameter("lebar", BAJU_LEBAR)
+		bahan_unjur.set_shader_parameter("tinggi", BAJU_TINGGI)
+		bentuk.set_surface_override_material(0, bahan_unjur)
+	# Seluar: warna pejal daripada purata PNG seluar.
+	var warna_seluar := WARNA_SELUAR
+	var purata_seluar := Bahagian.warna_purata(
+		Bahagian.muat_tekstur(Bahagian.laluan(Bahagian.SELUAR, indeks_seluar)))
+	if purata_seluar.a > 0.0:
+		warna_seluar = purata_seluar
+	var bahan_seluar := _bahan_warna(warna_seluar.srgb_to_linear())
+	# Lengan guna warna pejal yang sama dengan warna_baju baju.
+	var bahan_baju_semua := _bahan_warna((WARNA_BAJU * rona_baju).srgb_to_linear())
+	bahan_baju_semua.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var bahan_kasut := _bahan_warna(Color(0.12, 0.11, 0.1))
 	var bahan_kulit := _bahan_warna(WARNA_KULIT.srgb_to_linear())
 	_kaki_kiri = _buat_kaki(badan, "KakiKiri", -KAKI_JARAK, bahan_seluar, bahan_kasut)
@@ -1112,6 +1136,7 @@ func _kilat_merah() -> void:
 	var asal := mi.get_surface_override_material(0)
 	var merah := StandardMaterial3D.new()
 	merah.albedo_color = Color(1.0, 0.2, 0.2)
+	merah.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mi.set_surface_override_material(0, merah)
 	await get_tree().create_timer(0.1).timeout
 	if is_instance_valid(mi):

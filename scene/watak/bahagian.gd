@@ -12,8 +12,37 @@ const MUKA: Array[String] = [
 const RAMBUT: Array[String] = [
 	"res://assets/rambut/hair_01.png",
 ]
-## Slot baju belum ada gambar. Tambah "res://assets/baju/baju_01.png" bila sedia.
-const BAJU: Array[String] = []
+## Baju diunjurkan pada badan silinder (0.34 x 0.40 m).
+const BAJU: Array[String] = [
+	"res://assets/baju/baju_01.png",
+]
+## Seluar: warna purata PNG dipakai sebagai warna pejal kaki.
+const SELUAR: Array[String] = [
+	"res://assets/seluar/seluar_01.png",
+]
+
+
+## Warna purata piksel legap dalam PNG. Dipakai untuk jadikan warna pejal
+## seluar daripada PNG seluar, jadi slot seluar masih boleh ditukar.
+static func warna_purata(tekstur: Texture2D) -> Color:
+	if tekstur == null:
+		return Color(0, 0, 0, 0)
+	var imej := tekstur.get_image()
+	if imej == null or imej.is_empty():
+		return Color(0, 0, 0, 0)
+	var jumlah := Vector3.ZERO
+	var bilangan := 0
+	var langkah := maxi(1, imej.get_width() / 64)
+	for y in range(0, imej.get_height(), langkah):
+		for x in range(0, imej.get_width(), langkah):
+			var piksel := imej.get_pixel(x, y)
+			if piksel.a > 0.9:
+				jumlah += Vector3(piksel.r, piksel.g, piksel.b)
+				bilangan += 1
+	if bilangan == 0:
+		return Color(0, 0, 0, 0)
+	return Color(jumlah.x / bilangan, jumlah.y / bilangan,
+		jumlah.z / bilangan, 1.0)
 
 
 ## Laluan PNG untuk indeks ini. Senarai kosong pulang "".

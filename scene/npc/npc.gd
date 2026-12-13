@@ -16,6 +16,15 @@ const WARNA_RAMBUT_NPC: Array[Color] = [
 	Color(1.0, 0.95, 0.85),
 ]
 
+## Rona darab baju untuk NPC: variasi ringan sahaja supaya corak belang
+## masih jelas. Putih = warna asal PNG.
+const RONA_BAJU_NPC: Array[Color] = [
+	Color(1.0, 1.0, 1.0),
+	Color(0.88, 0.92, 1.0),
+	Color(1.0, 0.95, 0.88),
+	Color(0.85, 0.9, 0.86),
+]
+
 var _rumah := Vector3.ZERO
 var _masa_diam := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -27,6 +36,7 @@ func _init() -> void:
 	indeks_rambut = randi() % bilangan_rambut
 	indeks_muka = randi() % maxi(1, Bahagian.MUKA.size())
 	warna_rambut = WARNA_RAMBUT_NPC[randi() % WARNA_RAMBUT_NPC.size()]
+	rona_baju = RONA_BAJU_NPC[randi() % RONA_BAJU_NPC.size()]
 
 
 func _ready() -> void:
