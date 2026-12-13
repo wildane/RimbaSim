@@ -1,11 +1,12 @@
 extends Node3D
-## Watak kotak dengan keadaan dan stat ringkas.
-## Keadaan: DIAM, JALAN, LARI. Stat: kesihatan dan tenaga, kedua-duanya 0..100.
+## Watak kotak umum: dipakai oleh pemain dan NPC.
+## Keadaan: DIAM, JALAN, LARI, ROBOH. Stat: kesihatan dan tenaga 0..100.
 ## Lari guna tenaga; jalan dan diam pulihkan tenaga. Jika tenaga habis semasa
 ## lari, watak turun ke JALAN dan tidak boleh lari sehingga tenaga cukup.
+## Watak yang kesihatannya 0 masuk ROBOH dan kekal begitu.
 ## Hadapan watak ialah -Z. Cincin `Tanda` menunjukkan watak yang dipilih.
 
-enum Keadaan { DIAM, JALAN, LARI }
+enum Keadaan { DIAM, JALAN, LARI, ROBOH }
 
 ## Dihantar bila keadaan watak berubah.
 signal keadaan_berubah(keadaan: int)
@@ -28,6 +29,19 @@ signal stat_berubah(kesihatan: float, tenaga: float)
 @export var pulih_tenaga := 10.0
 ## Tenaga minimum sebelum boleh lari semula.
 @export var tenaga_lari_min := 20.0
+## NPC kekalkan tenaga penuh.
+@export var tenaga_kekal := false
+
+## Boleh diarah oleh pemain (tap tanah).
+@export var boleh_diarah := true
+## Kerosakan setiap serangan.
+@export var kerosakan := 10.0
+## Jarak untuk mula menyerang.
+@export var jarak_serang := 1.2
+## Selang antara dua serangan (saat).
+@export var masa_serang := 1.0
+## Kejar sasaran yang jauh. NPC tidak mengejar, hanya balas bila dekat.
+@export var kejar_sasaran := true
 
 var kesihatan := 100.0
 var tenaga := 100.0
@@ -36,6 +50,8 @@ var keadaan: int = Keadaan.DIAM
 var _sasaran := Vector3.ZERO
 var _ada_sasaran := false
 var _tanda: Node3D
+var _sasaran_serang: Node3D
+var _baki_serang := 0.0
 
 
 func _ready() -> void:
@@ -55,9 +71,16 @@ func tukar_keadaan(nilai: int) -> void:
 	keadaan_berubah.emit(keadaan)
 
 
-## Mula berjalan atau berlari ke titik pada tanah.
-## Titik di luar tanah akan diketepikan.
+## Arahan pemain: jalan atau lari ke titik. Arahan ini membatalkan serangan.
 func jalan_ke(titik: Vector3, lari := false) -> void:
+	if keadaan == Keadaan.ROBOH:
+		return
+	_sasaran_serang = null
+	_mula_bergerak(titik, lari)
+
+
+## Mula bergerak tanpa membatalkan sasaran serangan (untuk kejar sasaran).
+func _mula_bergerak(titik: Vector3, lari := false) -> void:
 	_sasaran = Vector3(
 		clampf(titik.x, -had_tanah, had_tanah), 0.0,
 		clampf(titik.z, -had_tanah, had_tanah))
@@ -70,7 +93,8 @@ func jalan_ke(titik: Vector3, lari := false) -> void:
 
 func berhenti() -> void:
 	_ada_sasaran = false
-	tukar_keadaan(Keadaan.DIAM)
+	if keadaan != Keadaan.ROBOH:
+		tukar_keadaan(Keadaan.DIAM)
 
 
 func sedang_jalan() -> bool:
@@ -82,6 +106,29 @@ func boleh_lari() -> bool:
 	return tenaga >= tenaga_lari_min
 
 
+## Watak roboh tidak boleh dipilih atau diarah.
+func boleh_dipilih() -> bool:
+	return keadaan != Keadaan.ROBOH
+
+
+## Boleh menerima arahan jalan daripada pemain.
+func boleh_diarah_sekarang() -> bool:
+	return boleh_diarah and keadaan != Keadaan.ROBOH
+
+
+## Arahan serang: kejar sasaran, kemudian serang bila dekat.
+func serang_watak(sasaran: Node3D) -> void:
+	if keadaan == Keadaan.ROBOH or sasaran == null:
+		return
+	if sasaran.has_method("boleh_dipilih") and not sasaran.call("boleh_dipilih"):
+		return
+	_sasaran_serang = sasaran
+	_ada_sasaran = false
+	_baki_serang = 0.0
+	if keadaan != Keadaan.LARI:
+		tukar_keadaan(Keadaan.JALAN)
+
+
 ## Tunjuk atau sembunyi cincin pilihan.
 func set_dipilih(nilai: bool) -> void:
 	if _tanda != null:
@@ -89,7 +136,14 @@ func set_dipilih(nilai: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if keadaan == Keadaan.ROBOH:
+		return
+
 	_kemas_tenaga(delta)
+
+	if _sasaran_serang != null:
+		_kemas_serangan(delta)
+		return
 
 	if not _ada_sasaran:
 		return
@@ -102,24 +156,108 @@ func _process(delta: float) -> void:
 		return
 
 	var kelajuan := kelajuan_lari if keadaan == Keadaan.LARI else kelajuan_jalan
-	var langkah := minf(kelajuan * delta, jarak)
-	global_position += arah / jarak * langkah
+	_langkah(arah, jarak, kelajuan * delta)
+
+
+func _langkah(arah: Vector3, jarak: float, langkah: float) -> void:
+	global_position += arah / jarak * minf(langkah, jarak)
 	global_position.x = clampf(global_position.x, -had_tanah, had_tanah)
 	global_position.z = clampf(global_position.z, -had_tanah, had_tanah)
 	global_position.y = 0.0
+	_hadap(arah)
 
-	# Pandang arah gerak. Model hadap -Z, jadi guna atan2(-x, -z).
+
+func _hadap(arah: Vector3) -> void:
+	if arah.length() < 0.001:
+		return
 	var sasaran_pusing := atan2(-arah.x, -arah.z)
 	rotation.y = lerp_angle(rotation.y, sasaran_pusing,
-		minf(1.0, laju_pusing * delta))
+		minf(1.0, laju_pusing * get_process_delta_time()))
+
+
+func _kemas_serangan(delta: float) -> void:
+	if not is_instance_valid(_sasaran_serang):
+		_sasaran_serang = null
+		berhenti()
+		return
+	var sasaran := _sasaran_serang
+	if sasaran.has_method("boleh_dipilih") and not sasaran.call("boleh_dipilih"):
+		_sasaran_serang = null
+		berhenti()
+		return
+
+	var ke := sasaran.global_position - global_position
+	ke.y = 0.0
+	var jarak := ke.length()
+
+	if jarak > jarak_serang:
+		if kejar_sasaran:
+			_mula_bergerak(sasaran.global_position, false)
+			_langkah(ke, jarak, kelajuan_jalan * delta)
+		else:
+			berhenti()
+			_hadap(ke)
+		return
+
+	berhenti()
+	_hadap(ke)
+	_baki_serang -= delta
+	if _baki_serang <= 0.0:
+		_baki_serang = masa_serang
+		if sasaran.has_method("_kena_serangan"):
+			sasaran.call("_kena_serangan", self, kerosakan)
+
+
+## Dipanggil bila watak ini kena serangan.
+func _kena_serangan(dari: Node3D, jumlah: float) -> void:
+	if keadaan == Keadaan.ROBOH:
+		return
+	kesihatan = maxf(0.0, kesihatan - jumlah)
+	stat_berubah.emit(kesihatan, tenaga)
+	_kilat_merah()
+	if not boleh_diarah and dari != null:
+		# NPC bertindak balas: serang balik penyerang selagi dekat.
+		serang_watak(dari)
+	if kesihatan <= 0.0:
+		_roboh()
+
+
+## Kilat merah sekejap pada badan bila kena serangan.
+func _kilat_merah() -> void:
+	var mi := get_node_or_null("Badan") as MeshInstance3D
+	if mi == null:
+		return
+	var asal := mi.get_surface_override_material(0)
+	var merah := StandardMaterial3D.new()
+	merah.albedo_color = Color(1.0, 0.2, 0.2)
+	mi.set_surface_override_material(0, merah)
+	await get_tree().create_timer(0.1).timeout
+	if is_instance_valid(mi):
+		mi.set_surface_override_material(0, asal)
+
+
+## Roboh: berhenti, jatuh mengiring, kekal dalam scene.
+func _roboh() -> void:
+	tukar_keadaan(Keadaan.ROBOH)
+	_ada_sasaran = false
+	_sasaran_serang = null
+	set_dipilih(false)
+	var badan := get_node_or_null("Badan") as Node3D
+	if badan != null:
+		badan.rotation_degrees.z = 90.0
+		badan.position.y = 0.3
 
 
 func _kemas_tenaga(delta: float) -> void:
+	if tenaga_kekal:
+		if not is_equal_approx(tenaga, tenaga_maks):
+			tenaga = tenaga_maks
+			stat_berubah.emit(kesihatan, tenaga)
+		return
 	var tenaga_lama := tenaga
 	if keadaan == Keadaan.LARI and _ada_sasaran:
 		tenaga = maxf(0.0, tenaga - guna_tenaga_lari * delta)
 		if tenaga <= 0.0:
-			# Tenaga habis: turun ke JALAN, tidak boleh lari lagi.
 			tukar_keadaan(Keadaan.JALAN)
 	else:
 		tenaga = minf(tenaga_maks, tenaga + pulih_tenaga * delta)

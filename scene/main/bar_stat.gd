@@ -48,6 +48,11 @@ func _draw() -> void:
 	var maks_tenaga := maxf(float(_watak.get("tenaga_maks")), 1.0)
 	_bar(0.0, kesihatan / maks, WARNA_KESIHATAN)
 	_bar(TINGGI + JARAK_BAR, tenaga / maks_tenaga, WARNA_TENAGA)
+	# Angka kesihatan di sebelah bar kesihatan.
+	var fon := ThemeDB.fallback_font
+	var teks := "%d/%d" % [roundi(kesihatan), roundi(maks)]
+	draw_string(fon, Vector2(LEBAR + 8.0, TINGGI), teks,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.9, 0.9, 1))
 
 
 func _bar(atas: float, nisbah: float, warna: Color) -> void:

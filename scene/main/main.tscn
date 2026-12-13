@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scene/pemain/pemain.gd" id="1_pemain"]
 [ext_resource type="Script" path="res://scene/main/kawalan.gd" id="2_kawalan"]
 [ext_resource type="Script" path="res://scene/main/bar_stat.gd" id="3_bar"]
+[ext_resource type="Script" path="res://scene/npc/npc.gd" id="4_npc"]
 
 [sub_resource type="Environment" id="Environment_langit"]
 background_mode = 1
@@ -18,7 +19,7 @@ size = Vector2(30, 30)
 albedo_color = Color(0.3, 0.48, 0.24, 1)
 roughness = 0.95
 
-[sub_resource type="BoxMesh" id="BoxMesh_pemain"]
+[sub_resource type="BoxMesh" id="BoxMesh_watak"]
 size = Vector3(0.6, 1.2, 0.4)
 
 [sub_resource type="StandardMaterial3D" id="Material_pemain"]
@@ -28,6 +29,18 @@ roughness = 0.7
 [sub_resource type="StandardMaterial3D" id="Material_pemain2"]
 albedo_color = Color(0.78, 0.45, 0.18, 1)
 roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="Material_npc1"]
+albedo_color = Color(0.55, 0.57, 0.6, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Material_npc2"]
+albedo_color = Color(0.35, 0.6, 0.35, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Material_npc3"]
+albedo_color = Color(0.42, 0.55, 0.5, 1)
+roughness = 0.8
 
 [sub_resource type="TorusMesh" id="TorusMesh_tanda"]
 inner_radius = 0.42
@@ -60,12 +73,12 @@ surface_material_override/0 = SubResource("Material_tanah")
 
 [node name="Watak" type="Node3D" parent="."]
 
-[node name="Pemain" type="Node3D" parent="Watak" groups=["pemain"]]
+[node name="Pemain" type="Node3D" parent="Watak" groups=["watak"]]
 script = ExtResource("1_pemain")
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Pemain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_pemain")
+mesh = SubResource("BoxMesh_watak")
 surface_material_override/0 = SubResource("Material_pemain")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain"]
@@ -75,16 +88,64 @@ cast_shadow = 0
 mesh = SubResource("TorusMesh_tanda")
 surface_material_override/0 = SubResource("Material_tanda")
 
-[node name="Pemain2" type="Node3D" parent="Watak" groups=["pemain"]]
+[node name="Pemain2" type="Node3D" parent="Watak" groups=["watak"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, 0)
 script = ExtResource("1_pemain")
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Pemain2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_pemain")
+mesh = SubResource("BoxMesh_watak")
 surface_material_override/0 = SubResource("Material_pemain2")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("TorusMesh_tanda")
+surface_material_override/0 = SubResource("Material_tanda")
+
+[node name="Npc1" type="Node3D" parent="Watak" groups=["watak"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -3)
+script = ExtResource("4_npc")
+
+[node name="Badan" type="MeshInstance3D" parent="Watak/Npc1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("BoxMesh_watak")
+surface_material_override/0 = SubResource("Material_npc1")
+
+[node name="Tanda" type="MeshInstance3D" parent="Watak/Npc1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("TorusMesh_tanda")
+surface_material_override/0 = SubResource("Material_tanda")
+
+[node name="Npc2" type="Node3D" parent="Watak" groups=["watak"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, -4)
+script = ExtResource("4_npc")
+
+[node name="Badan" type="MeshInstance3D" parent="Watak/Npc2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("BoxMesh_watak")
+surface_material_override/0 = SubResource("Material_npc2")
+
+[node name="Tanda" type="MeshInstance3D" parent="Watak/Npc2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("TorusMesh_tanda")
+surface_material_override/0 = SubResource("Material_tanda")
+
+[node name="Npc3" type="Node3D" parent="Watak" groups=["watak"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 3)
+script = ExtResource("4_npc")
+
+[node name="Badan" type="MeshInstance3D" parent="Watak/Npc3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("BoxMesh_watak")
+surface_material_override/0 = SubResource("Material_npc3")
+
+[node name="Tanda" type="MeshInstance3D" parent="Watak/Npc3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
 visible = false
 cast_shadow = 0
@@ -99,7 +160,7 @@ script = ExtResource("2_kawalan")
 [node name="BarStat" type="Control" parent="AntaraMuka"]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 176.0
+offset_right = 260.0
 offset_bottom = 56.0
 mouse_filter = 2
 script = ExtResource("3_bar")

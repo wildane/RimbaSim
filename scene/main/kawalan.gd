@@ -81,7 +81,7 @@ func _ready() -> void:
 	_cerun_maks_rad = deg_to_rad(cerun_maks)
 	_cerun = deg_to_rad(clampf(cerun_awal, cerun_min, cerun_maks))
 	_jarak = clampf(jarak_awal, jarak_min, jarak_maks)
-	var semua := get_tree().get_nodes_in_group("pemain")
+	var semua := get_tree().get_nodes_in_group("watak")
 	if not semua.is_empty():
 		_dipilih = semua[0] as Node3D
 		if _dipilih.has_method("set_dipilih"):
@@ -108,6 +108,9 @@ func _buat_penunjuk() -> void:
 ## Pilih satu watak. Kamera hanya beralih jika watak baharu di luar skrin.
 func _pilih(watak: Node3D) -> void:
 	if watak == null or watak == _dipilih:
+		return
+	# Watak roboh tidak boleh dipilih.
+	if watak.has_method("boleh_dipilih") and not watak.call("boleh_dipilih"):
 		return
 	if _dipilih != null and _dipilih.has_method("set_dipilih"):
 		_dipilih.call("set_dipilih", false)
@@ -252,8 +255,12 @@ func _ketuk(skrin: Vector2) -> void:
 	var arah := _kamera.project_ray_normal(skrin)
 	var watak := _watak_di_bawah_jari(asal, arah)
 	if watak != null:
-		# Tap watak = pilih sahaja. Ia bukan arahan jalan atau lari.
 		_masa_tap = 0
+		# Pemain terpilih menyerang NPC yang ditap.
+		if _boleh_serang(watak):
+			_dipilih.call("serang_watak", watak)
+			return
+		# Selain itu tap watak = pilih sahaja, bukan arahan jalan.
 		_pilih(watak)
 		return
 
@@ -269,8 +276,30 @@ func _ketuk(skrin: Vector2) -> void:
 	_masa_tap = sekarang
 	_pos_tap = skrin
 
-	if _dipilih.has_method("jalan_ke"):
-		_dipilih.call("jalan_ke", titik, tap_dua)
+	# NPC yang dipilih tidak menerima arahan jalan.
+	if not _dipilih.has_method("boleh_diarah_sekarang"):
+		return
+	if not _dipilih.call("boleh_diarah_sekarang"):
+		return
+	_dipilih.call("jalan_ke", titik, tap_dua)
+
+
+## Pemain terpilih menyerang NPC yang ditap, bukan memilihnya.
+func _boleh_serang(watak: Node3D) -> bool:
+	if _dipilih == null or watak == null or watak == _dipilih:
+		return false
+	if not _dipilih.has_method("boleh_diarah_sekarang"):
+		return false
+	if not _dipilih.call("boleh_diarah_sekarang"):
+		return false
+	# Sasaran mesti bukan pemain yang boleh diarah (iaitu NPC).
+	if not watak.has_method("boleh_diarah_sekarang"):
+		return false
+	if watak.call("boleh_diarah_sekarang"):
+		return false
+	if watak.has_method("boleh_dipilih") and not watak.call("boleh_dipilih"):
+		return false
+	return true
 
 
 ## Cari watak paling hampir dengan sinar kamera. Guna jarak dari sinar ke
@@ -279,7 +308,7 @@ func _watak_di_bawah_jari(asal: Vector3, arah: Vector3) -> Node3D:
 	var hujung := asal + arah * 200.0
 	var paling_hampir: Node3D = null
 	var jarak_terbaik := INF
-	for nod in get_tree().get_nodes_in_group("pemain"):
+	for nod in get_tree().get_nodes_in_group("watak"):
 		var w := nod as Node3D
 		if w == null:
 			continue
