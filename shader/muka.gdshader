@@ -8,9 +8,9 @@ uniform sampler2D tex : source_color, filter_linear_mipmap;
 // Warna kulit untuk bahagian kosong: atas ubun, bawah dagu dan sisi.
 uniform vec3 kulit : source_color = vec3(0.984, 0.961, 0.902);
 // Separuh lebar dan separuh tinggi kawasan PNG yang dipetakan ke kepala.
-// Skala 0.9 daripada nilai lama, ikut kepala baharu 0.32 x 0.37 x 0.335 m.
-uniform float lebar = 0.234;
-uniform float tinggi = 0.189;
+// Skala 0.88 daripada nilai lama, ikut kepala baharu 0.2816 x 0.3256 x 0.2948 m.
+uniform float lebar = 0.2059;
+uniform float tinggi = 0.1663;
 
 varying vec3 pos_tempatan;
 
@@ -28,6 +28,6 @@ void fragment() {
 		c.a = 0.0;
 	}
 	// Belakang kepala: kulit kosong, bukan muka.
-	float depan = smoothstep(0.018, 0.126, -pos_tempatan.z);
+	float depan = smoothstep(0.0158, 0.1109, -pos_tempatan.z);
 	ALBEDO = mix(kulit, c.rgb, c.a * depan);
 }

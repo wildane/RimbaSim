@@ -114,18 +114,19 @@ var _pegangan_kiri := Transform3D.IDENTITY
 
 ## Watak ringkas: badan, kaki, kasut, lengan dan kepala berbingkai anak patung.
 ## Tiada leher: bahagian bawah kepala masuk 0.015 m ke dalam badan. Tinggi
-## penuh 1.27 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m
+## penuh 1.221 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m
 ## ke 0.85 m, bahu menirus ke 0.91 m, camfer bulat di 0.90 m, kepala sfera
-## 0.37 m dari 0.895 m ke 1.265 m. Semua bahagian badan digabung menjadi satu
+## 0.3256 m dari 0.895 m ke 1.221 m. Semua bahagian badan digabung menjadi satu
 ## mesh berkulit dengan Skeleton3D; muka dan rambut kekal berasingan.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
 ## Badan: lebar 0.38 m dan 0.22 m dalam di 0.85 m, menirus ke 0.21 m lebar di
-## 0.91 m, pinggul mengecil ke 0.29 m. Camfer bulat 0.28 m lebar dan 0.09 m
-## tinggi di 0.90 m menutup hujung menirus supaya bahu licin, bukan rata.
+## 0.91 m, pinggul mengecil ke 0.29 m. Camfer bulat 0.25 m lebar dan 0.09 m
+## tinggi di 0.90 m menutup hujung menirus supaya bahu licin, bukan rata,
+## tanpa menenggelamkan kepala 0.2816 m lebar.
 const BADAN_PINGGUL := 0.47
 const BADAN_BAHU := 0.91
 const BADAN_BAHU_PENUH := 0.85
-const BAHU_CAMFER_LEBAR := 0.28
+const BAHU_CAMFER_LEBAR := 0.25
 const BAHU_CAMFER_TINGGI := 0.09
 const BAHU_CAMFER_KEDUDUKAN := 0.90
 ## Kaki: pinggul 0.47 m, lutut 0.28 m, kasut bawah 0.00 m.
@@ -170,22 +171,24 @@ const NAFAS_MASA := 3.0
 const NAFAS_AYUN := 2.0
 
 
-const KEPALA_LEBAR := 0.32
-const KEPALA_TINGGI := 0.37
-const KEPALA_DALAM := 0.335
-## Pusat kepala di 1.08 m: 0.895 m hingga 1.265 m, bawahnya masuk 0.015 m ke
+## Kepala kini 0.88 kali kepala lama: 0.2816 x 0.3256 x 0.2948 m.
+const KEPALA_LEBAR := 0.2816
+const KEPALA_TINGGI := 0.3256
+const KEPALA_DALAM := 0.2948
+## Pusat kepala di 1.058 m: 0.895 m hingga 1.221 m, bawahnya masuk 0.015 m ke
 ## dalam badan di 0.91 m.
-const KEPALA_KEDUDUKAN := Vector3(0.0, 0.39, 0.0)
+const KEPALA_KEDUDUKAN := Vector3(0.0, 0.368, 0.0)
 ## Warna kulit kosong pada kepala, disampel daripada face_01.png.
 const WARNA_KULIT := Color8(251, 245, 230)
-## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.234 m dan separuh
-## tinggi 0.189 m, iaitu 0.9 kali saiz kepala lama supaya muka tidak terkeluar.
-const MUKA_LEBAR := 0.234
-const MUKA_TINGGI := 0.189
-## Lapisan rambut: sfera 1.05 kali kepala, tekstur dinaikkan 0.1017 UV supaya
+## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.2059 m dan separuh
+## tinggi 0.1663 m, iaitu 0.88 kali nilai kepala lama supaya muka tidak
+## terkeluar.
+const MUKA_LEBAR := 0.2059
+const MUKA_TINGGI := 0.1663
+## Lapisan rambut: sfera 1.05 kali kepala, tekstur dinaikkan 0.0895 UV supaya
 ## bangs duduk di atas mata.
 const RAMBUT_BESAR := 1.05
-const RAMBUT_ANJAK := 0.1017
+const RAMBUT_ANJAK := 0.0895
 ## Warna pejal di belakang dan ubun rambut, disampel daripada PNG rambut.
 const WARNA_RAMBUT := Color8(232, 160, 92)
 ## Baju: warna biru utama #2A7BC8 untuk lengan dan bahu.
@@ -757,8 +760,10 @@ func _buat_tubuh() -> void:
 		Vector3(0.0, BADAN_PINGGUL, 0.0), 0.0)
 	var b_belakang := _tambah_tulang(_rangka, "tulang_belakang", b_pinggul,
 		Vector3.ZERO, 0.0)
+	# Tulang kepala ikut pusat kepala baharu di 1.058 m.
 	var b_kepala := _tambah_tulang(_rangka, "kepala", b_belakang,
-		Vector3(0.0, BAHU_CAMFER_KEDUDUKAN - BADAN_PINGGUL, 0.0), 0.0)
+		Vector3(0.0, KEPALA_KEDUDUKAN.y + _letak_badan.y - BADAN_PINGGUL, 0.0),
+		0.0)
 	var b_peha_kiri := _tambah_tulang(_rangka, "peha_kiri", b_pinggul,
 		Vector3(-KAKI_JARAK, 0.0, 0.0), 0.0)
 	var b_betis_kiri := _tambah_tulang(_rangka, "betis_kiri", b_peha_kiri,
@@ -831,7 +836,7 @@ func _buat_tubuh() -> void:
 			Vector3(0.0,
 				(BADAN_BAHU + BADAN_BAHU_PENUH) * 0.5 - _letak_badan.y, 0.0)),
 		b_belakang, bahan_baju_semua, kumpulan)
-	# Camfer bulat 0.28 x 0.09 m di atas hujung menirus.
+	# Camfer bulat 0.25 x 0.09 m di atas hujung menirus.
 	var sfera_camfer := SphereMesh.new()
 	sfera_camfer.radius = BAHU_CAMFER_LEBAR * 0.5
 	sfera_camfer.height = BAHU_CAMFER_TINGGI
@@ -1123,7 +1128,7 @@ func _kemas_tulang() -> void:
 		Vector3(0.0, BADAN_PINGGUL - _letak_badan.y, 0.0))
 	var belakang := pinggul
 	var kepala := belakang * Transform3D(Basis(),
-		Vector3(0.0, BAHU_CAMFER_KEDUDUKAN - BADAN_PINGGUL, 0.0))
+		Vector3(0.0, KEPALA_KEDUDUKAN.y + _letak_badan.y - BADAN_PINGGUL, 0.0))
 	_rangka.set_bone_pose(_tulang["root"], root)
 	_rangka.set_bone_pose(_tulang["pinggul"], root.affine_inverse() * pinggul)
 	_rangka.set_bone_pose(_tulang["tulang_belakang"],
@@ -1151,8 +1156,7 @@ func _kemas_tulang() -> void:
 		_rangka.set_bone_pose(_tulang["lengan_" + sisi],
 			bahu.affine_inverse() * lengan_bawah)
 	if _kepala_mesh != null and _kepala != null:
-		_kepala_mesh.position.y = _kepala.position.y \
-			- (BAHU_CAMFER_KEDUDUKAN - _letak_badan.y)
+		_kepala_mesh.position.y = _kepala.position.y - KEPALA_KEDUDUKAN.y
 
 
 ## Hayunan tangan kanan dari pangsi bahu, tiga fasa dalam 0.45 saat:
@@ -1191,7 +1195,7 @@ func _hayun_lengan_kanan() -> void:
 
 ## Kepala anak patung: sfera kulit dengan slot muka, rambut dan baju. Tiada
 ## leher; bahagian bawah sfera di 0.895 m masuk 0.015 m ke dalam badan supaya
-## bersambung. Saiz: 0.32 x 0.37 x 0.335 m.
+## bersambung. Saiz: 0.2816 x 0.3256 x 0.2948 m.
 ## Muka dan rambut guna shader sendiri, jadi ia kekal sebagai nod anak tulang
 ## kepala (`BoneAttachment3D`) dan bukan sebahagian mesh gabungan.
 func _buat_kepala() -> void:
@@ -1213,8 +1217,8 @@ func _buat_kepala() -> void:
 	_pegang_kepala.bone_name = "kepala"
 	_kepala_mesh = Node3D.new()
 	_kepala_mesh.name = "KepalaMesh"
-	_kepala_mesh.position = Vector3(0.0, KEPALA_KEDUDUKAN.y
-		- (BAHU_CAMFER_KEDUDUKAN - _letak_badan.y), 0.0)
+	# Tulang kepala sudah berada di pusat kepala, jadi tiada ofset asas.
+	_kepala_mesh.position = Vector3.ZERO
 	_pegang_kepala.add_child(_kepala_mesh)
 
 	# Sfera kepala. Jejari sfera dalam meter supaya shader boleh guna VERTEX
