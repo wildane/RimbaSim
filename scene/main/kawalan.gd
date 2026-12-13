@@ -14,7 +14,7 @@ extends Node3D
 
 @export var jarak_awal := 6.0
 @export var jarak_min := 3.0
-@export var jarak_maks := 14.0
+@export var jarak_maks := 30.0
 ## Cerun kamera dalam darjah. Negatif = kamera di atas titik fokus.
 @export var cerun_awal := -32.0
 @export var cerun_min := -60.0
@@ -30,6 +30,10 @@ extends Node3D
 @export var jejari_pilih := 0.45
 ## Kelajuan pan ikut jarak kamera (meter per piksel = nisbah ini x jarak).
 @export var kepekaan_pan := 0.0016
+## Dua jari mesti hampir diam selama ini (saat) sebelum mod pusing masuk.
+@export var masa_calon_pusing := 0.35
+## Jari bergerak lebih daripada ini (piksel) sebelum masa itu = cubit zoom.
+@export var had_gerak_pusing := 10.0
 
 var _yaw := 0.0
 var _cerun := 0.0
@@ -52,6 +56,11 @@ var _seret := false
 ## Ada dua jari menyentuh sejak sentuhan bermula (cubit atau putar).
 var _dua_jari := false
 var _jarak_jari := 0.0
+## "cubit" sehingga dua jari diam cukup lama, kemudian "putar".
+var _mod := "cubit"
+var _masa_dua := 0.0
+var _gerak_dua := 0.0
+var _penunjuk: Label
 
 
 func _ready() -> void:
@@ -67,6 +76,29 @@ func _ready() -> void:
 	_fokus = _titik_pandang(_dipilih)
 	_fokus_sasaran = _fokus
 	_letak_kamera(1.0)
+	_buat_penunjuk()
+
+
+## Tanda kecil di skrin bila mod pusing dua jari aktif.
+func _buat_penunjuk() -> void:
+	var lapis := CanvasLayer.new()
+	lapis.name = "LapisanPenunjuk"
+	add_child(lapis)
+	_penunjuk = Label.new()
+	_penunjuk.name = "PenunjukPusing"
+	_penunjuk.text = "PUSING"
+	_penunjuk.visible = false
+	_penunjuk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_penunjuk.add_theme_color_override("font_color", Color(1, 0.9, 0.3))
+	_penunjuk.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_penunjuk.add_theme_constant_override("shadow_offset_x", 2)
+	_penunjuk.add_theme_constant_override("shadow_offset_y", 2)
+	_penunjuk.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_penunjuk.offset_left = -60.0
+	_penunjuk.offset_top = 40.0
+	_penunjuk.offset_right = 60.0
+	_penunjuk.offset_bottom = 90.0
+	lapis.add_child(_penunjuk)
 
 
 ## Pilih satu watak. Kamera hanya beralih jika watak baharu di luar skrin.
@@ -124,11 +156,16 @@ func _mula_sentuh(event: InputEventScreenTouch) -> void:
 		_seret = false
 		_dua_jari = false
 	else:
-		# Dua jari: cubit atau putar, bukan seret pan.
+		# Dua jari: mula dalam mod cubit. Mod pusing masuk kemudian
+		# jika jari hampir tidak bergerak.
 		_jari_kamera = -1
 		_seret = false
 		_dua_jari = true
 		_jarak_jari = _jarak_antara_jari()
+		_mod = "cubit"
+		_masa_dua = 0.0
+		_gerak_dua = 0.0
+		_atur_penunjuk(false)
 
 
 func _gerak_sentuh(event: InputEventScreenDrag) -> void:
@@ -136,14 +173,13 @@ func _gerak_sentuh(event: InputEventScreenDrag) -> void:
 
 	if _jari.size() >= 2:
 		var jarak_jari := _jarak_antara_jari()
-		var beza := jarak_jari - _jarak_jari
-		if absf(beza) < 1.5:
-			# Jarak antara jari hampir sama: putar kamera.
+		_gerak_dua += event.relative.length()
+		if _mod == "putar":
 			_yaw -= event.relative.x * kepekaan_putar
 			_cerun = clampf(_cerun - event.relative.y * kepekaan_putar,
 				_cerun_min_rad, _cerun_maks_rad)
-		elif _jarak_jari > 1.0:
-			# Jarak berubah: cubit untuk zoom.
+		elif _jarak_jari > 1.0 and jarak_jari > 1.0:
+			# Mod cubit: zoom ikut perubahan jarak antara jari.
 			_zoom_ke(_jarak * _jarak_jari / jarak_jari)
 		_jarak_jari = jarak_jari
 		return
@@ -166,6 +202,8 @@ func _lepas_sentuh(event: InputEventScreenTouch) -> void:
 			_dua_jari = false
 			_jarak_jari = 0.0
 			_jari_kamera = -1
+			_mod = "cubit"
+			_atur_penunjuk(false)
 		return
 
 	if event.index != _jari_kamera:
@@ -177,12 +215,13 @@ func _lepas_sentuh(event: InputEventScreenTouch) -> void:
 		_ketuk(event.position)
 
 
-## Pan kamera selari dengan tanah, ikut arah seret.
+## Pan kamera selari dengan tanah, ikut arah seret pada skrin.
+## Seret ke kanan menggerakkan pandangan ke kanan, seret ke bawah ke bawah.
 func _pan(gerak: Vector2) -> void:
 	var skala := _meter_per_piksel()
 	var hadapan := Vector3(-sin(_yaw), 0.0, -cos(_yaw))
 	var kanan := Vector3(cos(_yaw), 0.0, -sin(_yaw))
-	var anjak := kanan * gerak.x * skala + hadapan * gerak.y * skala
+	var anjak := kanan * -gerak.x * skala + hadapan * gerak.y * skala
 	_fokus += anjak
 	_fokus_sasaran += anjak
 	_fokus.y = tinggi_sasaran
@@ -252,9 +291,20 @@ func _zoom_ke(nilai: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Dua jari hampir diam cukup lama: masuk mod pusing.
+	if _dua_jari and _mod == "cubit" and _gerak_dua <= had_gerak_pusing:
+		_masa_dua += delta
+		if _masa_dua >= masa_calon_pusing:
+			_mod = "putar"
+			_atur_penunjuk(true)
 	# Beralih perlahan kira-kira 0.4 saat bila perlu.
 	_fokus = _fokus.lerp(_fokus_sasaran, minf(1.0, delta / 0.4))
 	_letak_kamera(1.0)
+
+
+func _atur_penunjuk(nilai: bool) -> void:
+	if _penunjuk != null:
+		_penunjuk.visible = nilai
 
 
 func _letak_kamera(laju: float) -> void:
