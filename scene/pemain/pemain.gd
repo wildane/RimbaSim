@@ -18,6 +18,13 @@ signal inventori_berubah()
 const HAD_INVENTORI := 8
 ## Kedudukan dan sudut asas senjata di tangan kanan watak.
 const SUDUT_SENJATA_ASAS := Vector3(-20.0, 0.0, 0.0)
+const KEDUDUKAN_SENJATA_ASAS := Vector3(0.52, 0.72, -0.1)
+## Pangsi bergerak ke depan (-Z tempatan) semasa ayun penuh, ikut arah hadapan
+## watak. Kayu lebih pendek, jadi pangsi bergerak lebih jauh.
+const KEDUDUKAN_SERANG_PEDANG := Vector3(0.30, 0.95, -0.55)
+const KEDUDUKAN_SERANG_KAYU := Vector3(0.30, 0.90, -0.65)
+## Hujung senjata menghala ke depan dan ke bawah pada ayunan penuh.
+const SUDUT_SERANG := Vector3(-130.0, 25.0, 0.0)
 
 @export var kelajuan_jalan := 3.0
 @export var kelajuan_lari := 6.0
@@ -218,7 +225,7 @@ func _buat_senjata_nampak() -> void:
 	_pangsi_senjata = Node3D.new()
 	_pangsi_senjata.name = "PangsiSenjata"
 	add_child(_pangsi_senjata)
-	_pangsi_senjata.position = Vector3(0.52, 0.72, -0.1)
+	_pangsi_senjata.position = KEDUDUKAN_SENJATA_ASAS
 	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
 	_pangsi_senjata.visible = false
 
@@ -258,25 +265,38 @@ func _kemas_senjata_nampak() -> void:
 	_senjata_nampak.position = Vector3(0.0, panjang * 0.5, 0.0)
 	_senjata_nampak.visible = true
 	_pangsi_senjata.visible = true
+	_pangsi_senjata.position = KEDUDUKAN_SENJATA_ASAS
 	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
 
 
-## Ayun tiga fasa (jumlah 0.34 s): angkat ke belakang, swing ke depan dan
-## bawah sambil melintang 80 darjah, kemudian balik perlahan. Tanpa senjata,
-## badan bergerak sedikit supaya serangan masih nampak.
+## Ayun tiga fasa (jumlah 0.38 s). Pangsi bergerak ke depan supaya hujung
+## senjata sampai ke arah musuh, bukan melintang di sisi badan sahaja.
+## Tanpa senjata, badan bergerak sedikit supaya serangan masih nampak.
 func _ayun_senjata() -> void:
 	if _pangsi_senjata != null and _pangsi_senjata.visible:
 		if _tween_senjata != null and _tween_senjata.is_valid():
 			_tween_senjata.kill()
+		_pangsi_senjata.position = KEDUDUKAN_SENJATA_ASAS
 		_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
+		var sasaran := KEDUDUKAN_SERANG_PEDANG \
+			if senjata_dilengkapkan == "pedang" else KEDUDUKAN_SERANG_KAYU
 		_tween_senjata = create_tween()
 		_tween_senjata.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		# Fasa 1: angkat dan tarik sedikit ke belakang, pangsi dekat badan.
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
 			Vector3(-42.0, -22.0, -12.0), 0.10)
+		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
+			Vector3(0.52, 0.80, -0.04), 0.10)
+		# Fasa 2: pangsi ke depan, senjata swing ke bawah dan ke depan.
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
-			Vector3(10.0, 80.0, 45.0), 0.12)
+			SUDUT_SERANG, 0.14)
+		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
+			sasaran, 0.14)
+		# Fasa 3: balik perlahan ke tempat asal.
 		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
-			SUDUT_SENJATA_ASAS, 0.12)
+			SUDUT_SENJATA_ASAS, 0.14)
+		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
+			KEDUDUKAN_SENJATA_ASAS, 0.14)
 		return
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null:
