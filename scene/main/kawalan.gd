@@ -10,6 +10,8 @@ extends Node3D
 ## Tap dibezakan daripada seret melalui jarak gerak jari: lebih daripada
 ## `had_gerak_tap` piksel dianggap seret, bukan tap.
 
+const IKON_PUSING := preload("res://scene/main/ikon_pusing.gd")
+
 @onready var _kamera: Camera3D = get_node_or_null("../Kamera")
 
 @export var jarak_awal := 6.0
@@ -61,7 +63,7 @@ var _jarak_jari := 0.0
 var _mod := "cubit"
 var _masa_dua := 0.0
 var _gerak_dua := 0.0
-var _penunjuk: Label
+var _penunjuk: Control
 
 
 func _ready() -> void:
@@ -83,25 +85,13 @@ func _ready() -> void:
 	_buat_penunjuk()
 
 
-## Tanda kecil di skrin bila mod pusing dua jari aktif.
+## Ikon pusing di tengah skrin bila mod pusing dua jari aktif.
 func _buat_penunjuk() -> void:
 	var lapis := CanvasLayer.new()
 	lapis.name = "LapisanPenunjuk"
 	add_child(lapis)
-	_penunjuk = Label.new()
-	_penunjuk.name = "PenunjukPusing"
-	_penunjuk.text = "PUSING"
-	_penunjuk.visible = false
-	_penunjuk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_penunjuk.add_theme_color_override("font_color", Color(1, 0.9, 0.3))
-	_penunjuk.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	_penunjuk.add_theme_constant_override("shadow_offset_x", 2)
-	_penunjuk.add_theme_constant_override("shadow_offset_y", 2)
-	_penunjuk.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_penunjuk.offset_left = -60.0
-	_penunjuk.offset_top = 40.0
-	_penunjuk.offset_right = 60.0
-	_penunjuk.offset_bottom = 90.0
+	_penunjuk = IKON_PUSING.new()
+	_penunjuk.name = "IkonPusing"
 	lapis.add_child(_penunjuk)
 
 
@@ -307,8 +297,12 @@ func _process(delta: float) -> void:
 
 
 func _atur_penunjuk(nilai: bool) -> void:
-	if _penunjuk != null:
-		_penunjuk.visible = nilai
+	if _penunjuk == null:
+		return
+	if nilai:
+		_penunjuk.call("tunjuk")
+	else:
+		_penunjuk.call("sembunyi")
 
 
 func _letak_kamera(laju: float) -> void:
