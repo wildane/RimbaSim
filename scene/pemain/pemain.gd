@@ -84,13 +84,27 @@ var _badan_asas := Vector3(0.0, 0.69, 0.0)
 ## Nod badan ringkas untuk gerakan jalan.
 var _kaki_kiri: Node3D
 var _kaki_kanan: Node3D
+var _lutut_kiri: Node3D
+var _lutut_kanan: Node3D
+var _kasut_kiri: Node3D
+var _kasut_kanan: Node3D
 var _lengan_kiri: Node3D
 var _lengan_kanan: Node3D
+var _tangan_kiri: Node3D
+var _tangan_kanan: Node3D
+var _kepala: Node3D
 var _tween_lengan: Tween
+## Fasa kitaran langkah (radian), baki masa langkah dan campuran lembut 0..1.
 var _fasa_langkah := 0.0
 var _masa_langkah := 0.0
-## Sudut asas lengan kanan, dikira supaya tangan sampai ke pemegang senjata.
+var _campuran := 0.0
+var _masa_nafas := 0.0
+## Sudut asas lengan, dikira supaya tangan sampai ke pemegang senjata.
+var _lengan_kiri_asas := Vector3.ZERO
 var _lengan_kanan_asas := Vector3.ZERO
+## Kedudukan senjata dalam ruang tangan kanan dan tangan kiri.
+var _pegangan_kanan := Transform3D.IDENTITY
+var _pegangan_kiri := Transform3D.IDENTITY
 
 ## Watak ringkas: badan, kaki, kasut, lengan dan kepala berbingkai anak patung.
 ## Tiada leher: bahagian bawah kepala masuk 0.03 m ke dalam badan. Tinggi penuh
@@ -101,18 +115,45 @@ const Bahagian := preload("res://scene/watak/bahagian.gd")
 ## Badan: bahu 0.38 m lebar, 0.22 m dalam, pinggul mengecil ke 0.29 m.
 const BADAN_PINGGUL := 0.47
 const BADAN_BAHU := 0.91
-## Kaki: kapsul 0.44 m (0.07 m ke 0.51 m), jarak pusat 0.20 m.
+## Kaki: pinggul 0.47 m, lutut 0.28 m, kasut bawah 0.00 m.
 const KAKI_JARAK := 0.075
-const KAKI_TINGGI := 0.44
 const KAKI_JEJARI := 0.075
-## Lengan: bahu 0.83 m, kapsul 0.34 m, tangan sfera 0.06 m.
+## Peha: kapsul 0.24 m dari pinggul ke lutut.
+const PEHA_TINGGI := 0.24
+const PEHA_KEDUDUKAN := -0.095
+## Lutut: pangsi kedua di 0.28 m.
+const LUTUT_TINGGI := 0.28
+## Betis: kapsul 0.26 m dari lutut ke kasut.
+const BETIS_TINGGI := 0.26
+const BETIS_KEDUDUKAN := -0.11
+## Kasut: pusat 0.03 m dari tanah.
+const KASUT_KEDUDUKAN := -0.25
+## Lengan: bahu 0.89 m, kapsul 0.34 m, tangan sfera 0.07 m.
 const LENGAN_JARAK := 0.19
 const LENGAN_TINGGI := 0.34
 const LENGAN_JEJARI := 0.055
 ## Lengan tergantung ke bawah, hanya 6 darjah keluar dari badan.
 const LENGAN_SUDUT := 6.0
-## Kaki bengkok sedikit ke depan supaya tidak kaku.
-const KAKI_BENGKOK := 2.0
+## Kitaran langkah: 1.0 saat untuk sepasang langkah pada kelajuan jalan.
+const MASA_KITARAN := 1.0
+## Ayun kaki ke depan dan ke belakang, 24 darjah setiap arah.
+const LANGKAH_SUDUT := 24.0
+## Ayun tangan, berlawanan arah dengan kaki.
+const LENGAN_AYUN := 16.0
+## Lutut bengkok paling banyak 22 darjah semasa kaki diayun ke depan.
+const LUTUT_BENGKOK := 22.0
+## Badan naik-turun 0.02 m, goyang sisi 0.01 m dan guling 3 darjah.
+const BADAN_OMBAK := 0.02
+const BADAN_SISI := 0.01
+const BADAN_GULING := 3.0
+## Hujung kasut diangkat 8 darjah semasa kaki di belakang.
+const KASUT_ANGKAT := 8.0
+## Campuran lembut semasa mula dan berhenti berjalan (saat).
+const LEMBUT_TUKAR := 0.15
+## Pernafasan semasa berdiam: badan naik 0.005 m dalam 3 saat.
+const NAFAS_TINGGI := 0.005
+const NAFAS_MASA := 3.0
+const NAFAS_AYUN := 2.0
 
 
 const KEPALA_LEBAR := 0.36
@@ -178,9 +219,10 @@ var senjata_dilengkapkan := ""
 func _ready() -> void:
 	kesihatan = kesihatan_maks
 	tenaga = tenaga_maks
-	_buat_senjata_nampak()
 	_buat_tubuh()
 	_buat_kepala()
+	# Senjata dibina selepas lengan kerana ia ikut kedudukan tangan.
+	_buat_senjata_nampak()
 	_buat_jejak()
 	_tanda = get_node_or_null("Tanda") as Node3D
 	set_dipilih(false)
@@ -333,6 +375,16 @@ func _buat_senjata_nampak() -> void:
 	_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
 	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
 	_pangsi_senjata.visible = false
+	# Pegangan pada tangan: senjata duduk di tengah tangan, putaran lengan
+	# berlawanan supaya bilah kekal tegak seperti sebelum berjalan.
+	_pegangan_kanan = Transform3D(
+		Basis.from_euler(Vector3(deg_to_rad(SUDUT_SENJATA_ASAS.x), 0.0,
+			deg_to_rad(-_lengan_kanan_asas.z))),
+		Vector3(0.0, 0.0, -0.02))
+	_pegangan_kiri = Transform3D(
+		Basis.from_euler(Vector3(deg_to_rad(SUDUT_SENJATA_ASAS.x), 0.0,
+			deg_to_rad(-_lengan_kiri_asas.z))),
+		Vector3(0.0, 0.0, -0.02))
 
 	_senjata_nampak = MeshInstance3D.new()
 	_senjata_nampak.name = "SenjataNampak"
@@ -394,6 +446,21 @@ func _kemas_senjata_nampak() -> void:
 	_pangsi_senjata.visible = true
 	_pangsi_senjata.position = _letak_senjata(KEDUDUKAN_SENJATA_ASAS)
 	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
+
+
+## Senjata dan busur ikut tangan yang memegangnya semasa berjalan, supaya ia
+## masih nampak dipegang walaupun tangan berayun. Semasa menyerang, tween
+## senjata yang mengawal kedudukannya, jadi ini dilangkau.
+func _ikut_tangan() -> void:
+	if _pangsi_senjata == null or not _pangsi_senjata.visible:
+		return
+	if _tween_senjata != null and _tween_senjata.is_valid():
+		return
+	var tangan := _tangan_kiri if _genggam_busur() else _tangan_kanan
+	var pegang := _pegangan_kiri if _genggam_busur() else _pegangan_kanan
+	if tangan == null:
+		return
+	_pangsi_senjata.global_transform = tangan.global_transform * pegang
 
 
 ## Ayun tiga fasa (jumlah 0.38 s). Pangsi bergerak ke depan supaya hujung
@@ -563,9 +630,9 @@ func _ayun_badan() -> void:
 		_badan_asas + Vector3(0.0, 0.0, 0.02), 0.10)
 	# Fasa swing: pusing ke arah musuh, condong ke depan, badan ke depan.
 	_tween_badan.tween_property(badan, "rotation_degrees",
-		Vector3(-6.0, 25.0, 0.0), 0.14)
+		Vector3(-6.0, 33.0, 0.0), 0.14)
 	_tween_badan.parallel().tween_property(badan, "position",
-		_badan_asas + Vector3(0.0, 0.0, -0.05), 0.14)
+		_badan_asas + Vector3(0.0, 0.0, -0.10), 0.14)
 	# Fasa balik: kembali lembut ke arah asal.
 	_tween_badan.tween_property(badan, "rotation_degrees", Vector3.ZERO, 0.14)
 	_tween_badan.parallel().tween_property(badan, "position", _badan_asas, 0.14)
@@ -611,15 +678,24 @@ func _buat_tubuh() -> void:
 	bahan_baju_semua.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var bahan_kasut := _bahan_warna(Color(0.12, 0.11, 0.1))
 	var bahan_kulit := _bahan_warna(WARNA_KULIT.srgb_to_linear())
-	_kaki_kiri = _buat_kaki(badan, "KakiKiri", -KAKI_JARAK, bahan_seluar, bahan_kasut)
-	_kaki_kanan = _buat_kaki(badan, "KakiKanan", KAKI_JARAK, bahan_seluar, bahan_kasut)
+	_kaki_kiri = _buat_kaki(badan, "KakiKiri", -KAKI_JARAK, "LututKiri",
+		bahan_seluar, bahan_kasut)
+	_kaki_kanan = _buat_kaki(badan, "KakiKanan", KAKI_JARAK, "LututKanan",
+		bahan_seluar, bahan_kasut)
+	_lutut_kiri = _kaki_kiri.get_node("LututKiri") as Node3D
+	_lutut_kanan = _kaki_kanan.get_node("LututKanan") as Node3D
+	_kasut_kiri = _lutut_kiri.get_node("Kasut") as Node3D
+	_kasut_kanan = _lutut_kanan.get_node("Kasut") as Node3D
 	_lengan_kiri = _buat_lengan(badan, "LenganKiri", -LENGAN_JARAK,
 		bahan_baju_semua, bahan_kulit)
 	_lengan_kanan = _buat_lengan(badan, "LenganKanan", LENGAN_JARAK,
 		bahan_baju_semua, bahan_kulit)
+	_tangan_kiri = _lengan_kiri.get_node("Tangan") as Node3D
+	_tangan_kanan = _lengan_kanan.get_node("Tangan") as Node3D
 	# Kedua-dua lengan tergantung ke bawah, sedikit keluar dari badan.
 	_lengan_kiri.rotation_degrees = Vector3(0.0, 0.0, -LENGAN_SUDUT)
 	_lengan_kanan.rotation_degrees = Vector3(0.0, 0.0, LENGAN_SUDUT)
+	_lengan_kiri_asas = _lengan_kiri.rotation_degrees
 	_lengan_kanan_asas = _lengan_kanan.rotation_degrees
 	# Sfera kecil di bahu supaya hujung badan tidak lurus tajam.
 	for sisi in [-1.0, 1.0]:
@@ -634,36 +710,51 @@ func _buat_tubuh() -> void:
 		badan.add_child(bahu)
 
 
-## Satu kaki: pangsi di pinggul (dunia 0.47 m) dengan kapsul dan kasut anak.
-func _buat_kaki(ibu: Node3D, nama: String, x: float,
+## Satu kaki: pangsi pinggul di 0.47 m, peha, pangsi lutut di 0.28 m, betis
+## dan kasut. Kaki berputar dari pinggul dan bengkok dari lutut, bukan dari
+## tengah mesh, jadi langkah nampak seperti kaki manusia.
+func _buat_kaki(ibu: Node3D, nama: String, x: float, nama_lutut: String,
 		bahan_seluar: StandardMaterial3D,
 		bahan_kasut: StandardMaterial3D) -> Node3D:
-	var pangsi := Node3D.new()
-	pangsi.name = nama
-	pangsi.position = Vector3(x, BADAN_PINGGUL - _letak_badan.y, 0.0)
-	pangsi.rotation_degrees.x = KAKI_BENGKOK
-	ibu.add_child(pangsi)
-	var kapsul := CapsuleMesh.new()
-	kapsul.radius = KAKI_JEJARI
-	kapsul.height = KAKI_TINGGI
-	kapsul.radial_segments = 12
-	kapsul.rings = 4
-	var kaki := MeshInstance3D.new()
-	kaki.name = "KapsulKaki"
-	kaki.mesh = kapsul
-	# Kapsul 0.44 m: 0.06 m di atas kasut hingga 0.50 m dalam badan.
-	kaki.position = Vector3(0.0, -0.19, 0.0)
-	kaki.material_override = bahan_seluar
-	pangsi.add_child(kaki)
+	var pinggul := Node3D.new()
+	pinggul.name = nama
+	pinggul.position = Vector3(x, BADAN_PINGGUL - _letak_badan.y, 0.0)
+	ibu.add_child(pinggul)
+	var kapsul_peha := CapsuleMesh.new()
+	kapsul_peha.radius = KAKI_JEJARI
+	kapsul_peha.height = PEHA_TINGGI
+	kapsul_peha.radial_segments = 12
+	kapsul_peha.rings = 4
+	var peha := MeshInstance3D.new()
+	peha.name = "KapsulKaki"
+	peha.mesh = kapsul_peha
+	peha.position = Vector3(0.0, PEHA_KEDUDUKAN, 0.0)
+	peha.material_override = bahan_seluar
+	pinggul.add_child(peha)
+	var lutut := Node3D.new()
+	lutut.name = nama_lutut
+	lutut.position = Vector3(0.0, LUTUT_TINGGI - BADAN_PINGGUL, 0.0)
+	pinggul.add_child(lutut)
+	var kapsul_betis := CapsuleMesh.new()
+	kapsul_betis.radius = KAKI_JEJARI
+	kapsul_betis.height = BETIS_TINGGI
+	kapsul_betis.radial_segments = 12
+	kapsul_betis.rings = 4
+	var betis := MeshInstance3D.new()
+	betis.name = "KapsulBetis"
+	betis.mesh = kapsul_betis
+	betis.position = Vector3(0.0, BETIS_KEDUDUKAN, 0.0)
+	betis.material_override = bahan_seluar
+	lutut.add_child(betis)
 	var kotak := BoxMesh.new()
 	kotak.size = Vector3(0.12, 0.06, 0.16)
 	var kasut := MeshInstance3D.new()
 	kasut.name = "Kasut"
 	kasut.mesh = kotak
-	kasut.position = Vector3(0.0, -0.44, 0.0)
+	kasut.position = Vector3(0.0, KASUT_KEDUDUKAN, 0.0)
 	kasut.material_override = bahan_kasut
-	pangsi.add_child(kasut)
-	return pangsi
+	lutut.add_child(kasut)
+	return pinggul
 
 
 ## Satu lengan: pangsi di bahu (dunia 0.83 m), kapsul 0.34 m dan tangan sfera.
@@ -711,27 +802,59 @@ func _buat_lengan(ibu: Node3D, nama: String, x: float,
 	return pangsi
 
 
-## Goyang kaki bergilir dan lengan kiri semasa berjalan. Bila berhenti,
-## kembali perlahan ke kedudukan asal.
-func _kemas_goyang(delta: float) -> void:
+## Gerakan badan semasa berjalan dan berdiam. Kaki berputar dari pinggul,
+## lutut bengkok, tangan berlawanan arah dengan kaki, badan naik-turun dan
+## bergoyang sisi. Semua guna sinus licin dan dicampur lembut 0.15 saat.
+func _kemas_gerak(delta: float) -> void:
 	if _kaki_kiri == null or _kaki_kanan == null:
 		return
-	if _masa_langkah > 0.0:
-		_masa_langkah -= delta
-		var ayun := sin(_fasa_langkah) * 22.0
-		_kaki_kiri.rotation_degrees.x = KAKI_BENGKOK + ayun
-		_kaki_kanan.rotation_degrees.x = KAKI_BENGKOK - ayun
-		# Lengan kiri tidak bergoyang bila memegang busur: busur pegang tangan.
-		if _lengan_kiri != null and not _genggam_busur():
-			_lengan_kiri.rotation_degrees.x = -ayun * 0.6
-		return
-	_kaki_kiri.rotation_degrees.x = move_toward(
-		_kaki_kiri.rotation_degrees.x, KAKI_BENGKOK, 120.0 * delta)
-	_kaki_kanan.rotation_degrees.x = move_toward(
-		_kaki_kanan.rotation_degrees.x, KAKI_BENGKOK, 120.0 * delta)
+	var mahu := 1.0 if _masa_langkah > 0.0 else 0.0
+	_masa_langkah = maxf(0.0, _masa_langkah - delta)
+	_campuran = move_toward(_campuran, mahu, delta / LEMBUT_TUKAR)
+	_masa_nafas += delta
+	var b := _campuran
+	var ayun := sin(_fasa_langkah)
+	var kos2 := cos(_fasa_langkah * 2.0)
+	# Kaki kiri dan kanan berlawanan fasa: satu depan, satu belakang.
+	var sudut_kiri := LANGKAH_SUDUT * ayun * b
+	var sudut_kanan := -LANGKAH_SUDUT * ayun * b
+	# Lutut bengkok semasa kaki diayun ke depan, hampir lurus semasa menapak.
+	var lutut_kiri := -LUTUT_BENGKOK * maxf(0.0, cos(_fasa_langkah)) * b
+	var lutut_kanan := -LUTUT_BENGKOK * maxf(0.0, -cos(_fasa_langkah)) * b
+	_kaki_kiri.rotation_degrees.x = sudut_kiri
+	_kaki_kanan.rotation_degrees.x = sudut_kanan
+	_lutut_kiri.rotation_degrees.x = lutut_kiri
+	_lutut_kanan.rotation_degrees.x = lutut_kanan
+	# Kasut rata di tanah, hujung diangkat sedikit semasa kaki di belakang.
+	_kasut_kiri.rotation_degrees.x = -(sudut_kiri + lutut_kiri) \
+		+ KASUT_ANGKAT * maxf(0.0, -ayun) * b
+	_kasut_kanan.rotation_degrees.x = -(sudut_kanan + lutut_kanan) \
+		+ KASUT_ANGKAT * maxf(0.0, ayun) * b
+	# Tangan berlawanan arah dengan kaki: kaki kanan depan, tangan kanan belakang.
+	var ayun_tangan := LENGAN_AYUN * ayun * b
+	var nafas_ayun := NAFAS_AYUN * sin(_masa_nafas * TAU / NAFAS_MASA) \
+		* (1.0 - b)
 	if _lengan_kiri != null:
-		_lengan_kiri.rotation_degrees.x = move_toward(
-			_lengan_kiri.rotation_degrees.x, 0.0, 120.0 * delta)
+		_lengan_kiri.rotation_degrees = _lengan_kiri_asas \
+			+ Vector3(-ayun_tangan + nafas_ayun, 0.0, 0.0)
+	if _lengan_kanan != null \
+			and not (_tween_lengan != null and _tween_lengan.is_valid()):
+		_lengan_kanan.rotation_degrees = _lengan_kanan_asas \
+			+ Vector3(ayun_tangan + nafas_ayun, 0.0, 0.0)
+	# Badan: naik 0.02 m dua kali setiap kitaran, goyang sisi 0.01 m dan guling
+	# 3 darjah. Semasa berdiam, badan bernafas 0.005 m.
+	var ombak := BADAN_OMBAK * 0.5 * kos2 * b
+	var sisi := BADAN_SISI * ayun * b
+	var guling := BADAN_GULING * ayun * b
+	var nafas := NAFAS_TINGGI * 0.5 \
+		* (1.0 - cos(_masa_nafas * TAU / NAFAS_MASA)) * (1.0 - b)
+	var badan := get_node_or_null("Badan") as Node3D
+	if badan != null and not (_tween_badan != null and _tween_badan.is_valid()):
+		badan.position = _badan_asas + Vector3(sisi, ombak + nafas, 0.0)
+		badan.rotation_degrees = Vector3(0.0, 0.0, guling)
+	# Kepala tidak ikut naik-turun badan supaya muka tidak bergoyang kuat.
+	if _kepala != null:
+		_kepala.position.y = KEPALA_KEDUDUKAN.y - ombak
 
 
 ## Angkat tangan kanan sedikit semasa menyerang, kemudian turun semula.
@@ -762,6 +885,7 @@ func _buat_kepala() -> void:
 	kepala.name = "Kepala"
 	kepala.position = KEPALA_KEDUDUKAN
 	badan.add_child(kepala)
+	_kepala = kepala
 
 	# Sfera kepala. Jejari sfera dalam meter supaya shader boleh guna VERTEX
 	# terus; skala z kecil cuma jadikan kepala 0.38 m dalam.
@@ -969,7 +1093,8 @@ func _process(delta: float) -> void:
 	if keadaan == Keadaan.ROBOH:
 		return
 
-	_kemas_goyang(delta)
+	_kemas_gerak(delta)
+	_ikut_tangan()
 	_kemas_tenaga(delta)
 
 	if _sasaran_serang != null:
@@ -1000,7 +1125,10 @@ func _langkah(arah: Vector3, jarak: float, langkah: float) -> void:
 	global_position.z = clampf(global_position.z, -had_tanah, had_tanah)
 	global_position.y = 0.0
 	_hadap(arah)
-	_fasa_langkah += langkah * 6.0
+	# Kitaran ikut jarak yang dilalui: laju dua kali ganda, kitaran dua kali
+	# lebih cepat. Satu kitaran penuh pada kelajuan jalan ambil 1.0 saat.
+	_fasa_langkah = fmod(_fasa_langkah
+		+ langkah * TAU / (kelajuan_jalan * MASA_KITARAN), TAU)
 	_masa_langkah = 0.1
 
 
