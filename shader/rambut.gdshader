@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
 
-// Lapisan rambut guna unjuran depan yang sama seperti muka, pada sfera yang
-// sedikit lebih besar daripada kepala. Piksel lutsinar dibuang (discard).
+// Lapisan rambut guna unjuran depan pada sfera yang sedikit lebih besar
+// daripada kepala. Bahagian depan guna tekstur PNG; bahagian belakang dan
+// ubun guna warna rambut pejal supaya tiada jalur regang.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float lebar = 0.273;
 uniform float tinggi = 0.2205;
@@ -10,6 +11,8 @@ uniform float tinggi = 0.2205;
 uniform float anjak = 0.113;
 // Warna darab untuk variasi NPC. Putih = warna asal PNG.
 uniform vec3 warna = vec3(1.0);
+// Warna pejal untuk belakang dan ubun, disampel daripada PNG rambut.
+uniform vec3 warna_rambut : source_color = vec3(0.910, 0.627, 0.361);
 
 varying vec3 pos_tempatan;
 
@@ -21,13 +24,20 @@ void fragment() {
 	vec2 uv = vec2(pos_tempatan.x / (2.0 * lebar) + 0.5,
 		0.5 - pos_tempatan.y / (2.0 * tinggi) + anjak);
 	vec4 c = texture(tex, uv);
-	// Belakang kepala: isi rambut penuh supaya lubang muka tidak tembus.
-	if (pos_tempatan.z > 0.0) {
-		c.rgb = texture(tex, vec2(uv.x * 0.5 + 0.25, 0.25)).rgb;
-		c.a = 1.0;
+	// Luar kawasan PNG: anggap lutsinar.
+	float dalam = 1.0;
+	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+		dalam = 0.0;
 	}
-	if (c.a < 0.5) {
+	// Peralihan ke belakang bermula sedikit ke hadapan sisi kepala.
+	float belakang = smoothstep(-0.02, 0.06, pos_tempatan.z);
+	// Di ubun, unjuran mengecil jadi lingkaran; guna warna pejal.
+	float ubun = smoothstep(0.13, 0.19, pos_tempatan.y);
+	float pejal = max(belakang, ubun);
+	float tampil = mix(c.a * dalam, 1.0, pejal);
+	if (tampil < 0.5) {
 		discard;
 	}
-	ALBEDO = c.rgb * warna;
+	vec3 warna_depan = c.rgb * warna;
+	ALBEDO = mix(warna_depan, warna_rambut * warna, pejal);
 }

@@ -102,6 +102,8 @@ const MUKA_TINGGI := 0.21
 ## bangs duduk di atas mata.
 const RAMBUT_BESAR := 1.05
 const RAMBUT_ANJAK := 0.113
+## Warna pejal di belakang dan ubun rambut, disampel daripada PNG rambut.
+const WARNA_RAMBUT := Color8(232, 160, 92)
 const BAJU_SAIZ := 0.5
 const BAJU_Z := -0.302
 
@@ -577,6 +579,7 @@ func _buat_kepala() -> void:
 		Bahagian.RAMBUT, indeks_rambut, RAMBUT_BESAR)
 	if bahan_rambut != null:
 		bahan_rambut.set_shader_parameter("warna", warna_rambut)
+		bahan_rambut.set_shader_parameter("warna_rambut", WARNA_RAMBUT)
 		var sfera_rambut := SphereMesh.new()
 		sfera_rambut.radius = sfera.radius * RAMBUT_BESAR
 		sfera_rambut.height = sfera.height * RAMBUT_BESAR
