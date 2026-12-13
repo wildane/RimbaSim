@@ -112,23 +112,33 @@ var _lengan_kanan_asas := Vector3.ZERO
 var _pegangan_kanan := Transform3D.IDENTITY
 var _pegangan_kiri := Transform3D.IDENTITY
 
-## Watak ringkas: badan, kaki, kasut, lengan dan kepala berbingkai anak patung.
-## Tiada leher: dagu di 0.895 m masuk sedikit ke dalam camfer badan. Tinggi
-## penuh 1.217 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m
-## ke 0.85 m, bahu menirus ke 0.91 m, camfer bulat di 0.90 m, tengkorak bujur
-## 0.28 m di atas rahang menirus. Semua bahagian badan dan kepala digabung
-## menjadi satu mesh berkulit dengan Skeleton3D; muka dan rambut kekal berasingan.
+## Watak ringkas: badan, kaki, kasut, lengan, leher dan kepala berbingkai anak
+## patung. Leher 0.075 m dari 0.90 m ke 0.975 m; dagu di 0.975 m; atas
+## tengkorak 1.29 m. Tinggi penuh 1.297 m dengan rambut. Badan (pusat pinggul)
+## di 0.69 m; badan 0.47 m ke 0.85 m, bahu menirus ke 0.91 m, camfer bulat
+## 0.06 m tinggi di 0.90 m, tengkorak bujur 0.28 m di atas rahang menirus.
+## Semua bahagian badan, leher dan kepala digabung menjadi satu mesh berkulit
+## dengan Skeleton3D; muka dan rambut kekal berasingan.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
 ## Badan: lebar 0.38 m dan 0.22 m dalam di 0.85 m, menirus ke 0.21 m lebar di
-## 0.91 m, pinggul mengecil ke 0.29 m. Camfer bulat 0.25 m lebar dan 0.09 m
-## tinggi di 0.90 m menutup hujung menirus supaya bahu licin, bukan rata,
-## tanpa menenggelamkan kepala 0.2816 m lebar.
+## 0.91 m, pinggul mengecil ke 0.29 m. Camfer bulat 0.25 m lebar dan 0.06 m
+## tinggi di 0.90 m (0.87 m ke 0.93 m) menutup hujung menirus supaya bahu
+## licin, bukan rata, tanpa menenggelamkan leher.
 const BADAN_PINGGUL := 0.47
 const BADAN_BAHU := 0.91
 const BADAN_BAHU_PENUH := 0.85
 const BAHU_CAMFER_LEBAR := 0.25
-const BAHU_CAMFER_TINGGI := 0.09
+const BAHU_CAMFER_TINGGI := 0.06
 const BAHU_CAMFER_KEDUDUKAN := 0.90
+## Leher menirus: 0.11 m lebar di bawah, 0.09 m di atas, 0.075 m tinggi,
+## pusat 0.9375 m. Ia masuk ke dalam camfer dan dagu, jadi hanya 0.045 m
+## kelihatan antara camfer (0.93 m) dan dagu (0.975 m). Berat pada tulang
+## belakang supaya leher tidak meregang bila kepala berpusing.
+const LEHER_BAWAH := 0.055
+const LEHER_ATAS := 0.045
+const LEHER_TINGGI := 0.075
+const LEHER_KEDUDUKAN := 0.9375
+const LEHER_SEGMEN := 12
 ## Kaki: pinggul 0.47 m, lutut 0.28 m, kasut bawah 0.00 m.
 const KAKI_JARAK := 0.075
 const KAKI_JEJARI := 0.075
@@ -171,36 +181,38 @@ const NAFAS_MASA := 3.0
 const NAFAS_AYUN := 2.0
 
 
-## Tengkorak: 0.2816 m lebar, 0.30 m dalam, 0.28 m tinggi. Pusat 1.07 m,
+## Tengkorak: 0.2816 m lebar, 0.30 m dalam, 0.28 m tinggi. Pusat 1.15 m,
 ## diaju 0.008 m ke hadapan supaya belakang kepala tidak bulat penuh.
 const TENGKORAK_LEBAR := 0.2816
 const TENGKORAK_TINGGI := 0.28
 const TENGKORAK_DALAM := 0.30
-## Pusat tengkorak dalam ruang Badan: 1.07 m - 0.69 m = 0.38 m.
-const TENGKORAK_KEDUDUKAN := Vector3(0.0, 0.38, -0.008)
-## Rahang menirus ikut garis muka: jejari 0.092 m di atas (0.945 m), 0.086 m
-## di tengah dan 0.046 m di dagu (0.895 m). Hujung bawahnya kecil dan duduk
-## di dalam camfer bahu, jadi tiada cakera rata atau bebibir kelihatan.
+## Pusat tengkorak dalam ruang Badan: 1.15 m - 0.69 m = 0.46 m.
+const TENGKORAK_KEDUDUKAN := Vector3(0.0, 0.46, -0.008)
+## Rahang menirus ikut garis muka: jejari 0.092 m di atas (1.025 m), 0.086 m
+## di tengah dan 0.046 m di dagu (0.975 m). Hujung bawahnya kecil dan duduk
+## di atas leher, jadi tiada cakera rata atau bebibir kelihatan.
 const RAHANG_ATAS := 0.092
 const RAHANG_TENGAH := 0.086
 const RAHANG_BAWAH := 0.046
-const RAHANG_ATAS_Y := 0.945
-const RAHANG_TENGAH_Y := 0.915
-const RAHANG_BAWAH_Y := 0.895
-## Titik tulang kepala dan nod pemandu: pusat kepala 1.058 m.
-const KEPALA_KEDUDUKAN := Vector3(0.0, 0.368, 0.0)
+const RAHANG_ATAS_Y := 1.025
+const RAHANG_TENGAH_Y := 0.995
+const RAHANG_BAWAH_Y := 0.975
+## Titik tulang kepala dan nod pemandu: pusat kepala 1.138 m.
+const KEPALA_KEDUDUKAN := Vector3(0.0, 0.448, 0.0)
 ## Muka: separuh depan sfera 0.2816 x 0.3256 x 0.2948 m. Saiz mesh sama
-## seperti kepala lama supaya unjuran PNG tidak berubah; pusatnya di 1.055 m.
+## seperti kepala lama supaya unjuran PNG tidak berubah; pusatnya di 1.135 m.
 const MUKA_MESH_LEBAR := 0.2816
 const MUKA_MESH_TINGGI := 0.3256
 const MUKA_MESH_DALAM := 0.2948
-## Muka dipotong tepat pada garis dagu 0.895 m, dan di atas 1.20 m.
-const MUKA_POTONG_BAWAH := 0.895
-const MUKA_POTONG_ATAS := 1.20
-## Muka duduk 0.003 m di depan permukaan depan tengkorak.
-const MUKA_KEDUDUKAN := Vector3(0.0, 1.055 - 1.058, -0.0127)
-## Warna kulit kosong pada kepala, disampel daripada face_01.png.
-const WARNA_KULIT := Color8(251, 245, 230)
+## Pusat muka dalam meter dunia, untuk potongan atas dan bawah mesh.
+const MUKA_PUSAT_Y := 1.135
+## Muka dipotong tepat pada garis dagu 0.975 m, dan di atas 1.28 m.
+const MUKA_POTONG_BAWAH := 0.975
+const MUKA_POTONG_ATAS := 1.28
+## Muka duduk 0.003 m di bawah pusat tulang kepala, di depan tengkorak.
+const MUKA_KEDUDUKAN := Vector3(0.0, 1.135 - 1.138, -0.0127)
+## Warna kulit kosong pada kepala, #FCEBD5.
+const WARNA_KULIT := Color8(252, 235, 213)
 ## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.2059 m dan separuh
 ## tinggi 0.1663 m, iaitu 0.88 kali nilai kepala lama supaya muka tidak
 ## terkeluar.
@@ -885,7 +897,24 @@ func _buat_tubuh() -> void:
 			Transform3D(Basis(), Vector3(sisi * 0.17, 0.89 - _letak_badan.y, 0.0)),
 			b_belakang, bahan_baju_semua, kumpulan)
 
-	# Tengkorak: bujur 0.2816 x 0.28 x 0.30 m di 1.07 m. Dalam lebih panjang
+	# Leher menirus: 0.11 m lebar di bawah, 0.09 m di atas, dari 0.90 m ke
+	# 0.975 m. Ia masuk ke dalam camfer dan dagu, jadi hanya 0.045 m kelihatan.
+	var silinder_leher := CylinderMesh.new()
+	silinder_leher.top_radius = LEHER_ATAS
+	silinder_leher.bottom_radius = LEHER_BAWAH
+	silinder_leher.height = LEHER_TINGGI
+	silinder_leher.radial_segments = LEHER_SEGMEN
+	silinder_leher.rings = 1
+	_tambah_bahagian(silinder_leher,
+		Transform3D(Basis(), Vector3(0.0, LEHER_KEDUDUKAN - _letak_badan.y, 0.0)),
+		b_belakang, bahan_kulit, kumpulan)
+	# Nod pemandu leher: tiada mesh, hanya penanda kedudukan leher.
+	var leher := Node3D.new()
+	leher.name = "Leher"
+	leher.position = Vector3(0.0, LEHER_KEDUDUKAN - _letak_badan.y, 0.0)
+	badan.add_child(leher)
+
+	# Tengkorak: bujur 0.2816 x 0.28 x 0.30 m di 1.15 m. Dalam lebih panjang
 	# daripada lebar supaya kepala tidak bulat seperti bola.
 	var sfera_tengkorak := SphereMesh.new()
 	sfera_tengkorak.radius = TENGKORAK_LEBAR * 0.5
@@ -1237,7 +1266,7 @@ func _hayun_lengan_kanan() -> void:
 
 
 ## Muka: separuh depan sfera 0.2816 x 0.3256 x 0.2948 m, dipotong tepat pada
-## garis dagu 0.895 m dan di atas 1.20 m. Koordinat tempatan sama seperti sfera
+## garis dagu 0.975 m dan di atas 1.28 m. Koordinat tempatan sama seperti sfera
 ## kepala lama, jadi unjuran PNG dalam shader tidak berubah.
 func _mesh_muka() -> ArrayMesh:
 	var rx := MUKA_MESH_LEBAR * 0.5
@@ -1245,8 +1274,8 @@ func _mesh_muka() -> ArrayMesh:
 	var rz := MUKA_MESH_DALAM * 0.5
 	var baris := 8
 	var lajur := 24
-	var th_atas := acos(clampf((MUKA_POTONG_ATAS - 1.055) / ry, -1.0, 1.0))
-	var th_bawah := acos(clampf((MUKA_POTONG_BAWAH - 1.055) / ry, -1.0, 1.0))
+	var th_atas := acos(clampf((MUKA_POTONG_ATAS - MUKA_PUSAT_Y) / ry, -1.0, 1.0))
+	var th_bawah := acos(clampf((MUKA_POTONG_BAWAH - MUKA_PUSAT_Y) / ry, -1.0, 1.0))
 	var titik := PackedVector3Array()
 	var indeks := PackedInt32Array()
 	for i in baris + 1:
@@ -1333,7 +1362,7 @@ func _mesh_rahang() -> ArrayMesh:
 
 ## Kepala anak patung: tengkorak dan rahang dalam mesh gabungan, muka dan
 ## rambut sebagai lapisan shader pada tulang kepala (`BoneAttachment3D`).
-## Dagu di 0.895 m; atas tengkorak 1.21 m; atas rambut 1.217 m.
+## Dagu di 0.975 m; atas tengkorak 1.29 m; atas rambut 1.297 m.
 func _buat_kepala() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null or _rangka == null \
@@ -1390,7 +1419,7 @@ func _buat_kepala() -> void:
 		var mesh_rambut := MeshInstance3D.new()
 		mesh_rambut.name = "Rambut"
 		mesh_rambut.mesh = sfera_rambut
-		# Pusat rambut ikut pusat tengkorak 1.07 m, bukan pusat muka.
+		# Pusat rambut ikut pusat tengkorak 1.15 m, bukan pusat muka.
 		mesh_rambut.position = Vector3(0.0, 0.012, -0.008)
 		mesh_rambut.scale = Vector3(1.0, 1.0,
 			TENGKORAK_DALAM / TENGKORAK_LEBAR)
