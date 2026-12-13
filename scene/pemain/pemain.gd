@@ -16,6 +16,8 @@ signal stat_berubah(kesihatan: float, tenaga: float)
 signal inventori_berubah()
 
 const HAD_INVENTORI := 8
+## Kedudukan dan sudut asas senjata di tangan kanan watak.
+const SUDUT_SENJATA_ASAS := Vector3(-20.0, 0.0, 0.0)
 
 @export var kelajuan_jalan := 3.0
 @export var kelajuan_lari := 6.0
@@ -59,7 +61,9 @@ var _tanda: Node3D
 var _sasaran_serang: Node3D
 var _sasaran_ambil: Node3D
 var _baki_serang := 0.0
+var _pangsi_senjata: Node3D
 var _senjata_nampak: MeshInstance3D
+var _tween_senjata: Tween
 
 ## Barang yang dibawa: {id, nama, jenis, kerosakan, bilangan}.
 var inventori: Array[Dictionary] = []
@@ -208,55 +212,79 @@ func ambil_barang(barang: Node3D) -> void:
 
 
 ## Kotak senjata di sebelah tangan kanan watak. Tiada senjata = tersembunyi.
+## Pangsi diletak di luar badan (badan 0.6 lebar, jadi 0.52 dari pusat) supaya
+## seluruh senjata kelihatan dan pangkalnya dekat tangan.
 func _buat_senjata_nampak() -> void:
+	_pangsi_senjata = Node3D.new()
+	_pangsi_senjata.name = "PangsiSenjata"
+	add_child(_pangsi_senjata)
+	_pangsi_senjata.position = Vector3(0.52, 0.72, -0.1)
+	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
+	_pangsi_senjata.visible = false
+
 	_senjata_nampak = MeshInstance3D.new()
 	_senjata_nampak.name = "SenjataNampak"
 	_senjata_nampak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(_senjata_nampak)
-	_senjata_nampak.visible = false
-	_senjata_nampak.position = Vector3(0.26, 0.75, -0.05)
-	_senjata_nampak.rotation_degrees.x = -20.0
+	_pangsi_senjata.add_child(_senjata_nampak)
 	_kemas_senjata_nampak()
 
 
-## Saiz dan warna kotak senjata ikut jenis senjata.
+## Saiz dan warna kotak senjata ikut jenis senjata. Mesh diletak supaya
+## pangkal senjata berada dekat tangan, bukan di tengah badan.
 func _kemas_senjata_nampak() -> void:
-	if _senjata_nampak == null:
+	if _senjata_nampak == null or _pangsi_senjata == null:
 		return
 	var kotak := BoxMesh.new()
 	var bahan := StandardMaterial3D.new()
 	bahan.roughness = 0.7
+	var panjang := 0.0
 	match senjata_dilengkapkan:
 		"kayu":
-			kotak.size = Vector3(0.07, 0.6, 0.07)
+			panjang = 0.6
+			kotak.size = Vector3(0.08, panjang, 0.08)
 			bahan.albedo_color = Color(0.45, 0.3, 0.16)
 		"pedang":
-			kotak.size = Vector3(0.06, 0.95, 0.06)
+			panjang = 0.95
+			kotak.size = Vector3(0.07, panjang, 0.07)
 			bahan.albedo_color = Color(0.62, 0.66, 0.72)
 			bahan.metallic = 0.3
 		_:
+			_pangsi_senjata.visible = false
 			_senjata_nampak.visible = false
 			return
 	_senjata_nampak.mesh = kotak
 	_senjata_nampak.material_override = bahan
+	# Pangkal senjata di pangsi, hujung naik ke atas.
+	_senjata_nampak.position = Vector3(0.0, panjang * 0.5, 0.0)
 	_senjata_nampak.visible = true
-	_senjata_nampak.rotation_degrees.x = -20.0
+	_pangsi_senjata.visible = true
+	_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
 
 
-## Ayun senjata 60 darjah ke depan dan balik. Tanpa senjata, badan bergerak
-## sedikit supaya serangan masih nampak.
+## Ayun tiga fasa (jumlah 0.34 s): angkat ke belakang, swing ke depan dan
+## bawah sambil melintang 80 darjah, kemudian balik perlahan. Tanpa senjata,
+## badan bergerak sedikit supaya serangan masih nampak.
 func _ayun_senjata() -> void:
-	if _senjata_nampak != null and _senjata_nampak.visible:
-		var tween := create_tween()
-		tween.tween_property(_senjata_nampak, "rotation_degrees:x", -80.0, 0.12)
-		tween.tween_property(_senjata_nampak, "rotation_degrees:x", -20.0, 0.12)
+	if _pangsi_senjata != null and _pangsi_senjata.visible:
+		if _tween_senjata != null and _tween_senjata.is_valid():
+			_tween_senjata.kill()
+		_pangsi_senjata.rotation_degrees = SUDUT_SENJATA_ASAS
+		_tween_senjata = create_tween()
+		_tween_senjata.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
+			Vector3(-42.0, -22.0, -12.0), 0.10)
+		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
+			Vector3(10.0, 80.0, 45.0), 0.12)
+		_tween_senjata.tween_property(_pangsi_senjata, "rotation_degrees",
+			SUDUT_SENJATA_ASAS, 0.12)
 		return
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null:
 		return
 	var tween := create_tween()
-	tween.tween_property(badan, "rotation_degrees:x", -22.0, 0.12)
-	tween.tween_property(badan, "rotation_degrees:x", 0.0, 0.12)
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(badan, "rotation_degrees:x", -14.0, 0.15)
+	tween.tween_property(badan, "rotation_degrees:x", 0.0, 0.19)
 
 
 ## Nombor kerosakan terapung di atas watak, naik dan hilang dalam 0.8 saat.
