@@ -21,8 +21,11 @@ size = Vector2(30, 30)
 albedo_color = Color(0.3, 0.48, 0.24, 1)
 roughness = 0.95
 
-[sub_resource type="BoxMesh" id="BoxMesh_watak"]
-size = Vector3(0.6, 1.2, 0.4)
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_watak"]
+radius = 0.3
+height = 1.2
+radial_segments = 24
+rings = 6
 
 [sub_resource type="StandardMaterial3D" id="Material_pemain"]
 albedo_color = Color(0.2, 0.42, 0.75, 1)
@@ -99,7 +102,7 @@ script = ExtResource("1_pemain")
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Pemain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_watak")
+mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_pemain")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain"]
@@ -115,7 +118,7 @@ script = ExtResource("1_pemain")
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Pemain2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_watak")
+mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_pemain2")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Pemain2"]
@@ -132,7 +135,7 @@ kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_watak")
+mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_npc1")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Npc1"]
@@ -149,7 +152,7 @@ kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_watak")
+mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_npc2")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Npc2"]
@@ -166,7 +169,7 @@ kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_watak")
+mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_npc3")
 
 [node name="Tanda" type="MeshInstance3D" parent="Watak/Npc3"]

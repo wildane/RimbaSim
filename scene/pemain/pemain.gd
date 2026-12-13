@@ -77,6 +77,13 @@ var _tween_badan: Tween
 var _letak_badan := Vector3(0.0, 0.6, 0.0)
 var _badan_asas := Vector3(0.0, 0.6, 0.0)
 
+## Muka PNG kecil pada depan badan. Badan kapsul: jejari 0.3 m, jadi muka
+## diletak sedikit di luar permukaan. Badan di 0.6 m, muka 0.25 m di atasnya
+## bermaksud kira-kira 0.85 m dari tapak kaki.
+const MUKA_JALAN := "res://assets/muka/muka.png"
+const MUKA_SAIZ := 0.34
+const MUKA_KEDUDUKAN := Vector3(0.0, 0.25, -0.33)
+
 # Jejak bilah: riwayat kedudukan hujung senjata, dibina semula setiap frame.
 const JEJAK_BILANGAN := 10
 const JEJAK_HIDUP := 0.28
@@ -102,6 +109,7 @@ func _ready() -> void:
 	kesihatan = kesihatan_maks
 	tenaga = tenaga_maks
 	_buat_senjata_nampak()
+	_buat_muka()
 	_buat_jejak()
 	_tanda = get_node_or_null("Tanda") as Node3D
 	set_dipilih(false)
@@ -377,6 +385,37 @@ func _ayun_badan() -> void:
 	# Fasa balik: kembali lembut ke arah asal.
 	_tween_badan.tween_property(badan, "rotation_degrees", Vector3.ZERO, 0.14)
 	_tween_badan.parallel().tween_property(badan, "position", _badan_asas, 0.14)
+
+
+## Satah muka dengan tekstur PNG lutsinar. Anak kepada Badan supaya muka ikut
+## pusingan dan condong badan. Muka menghala ke hadapan watak (-Z tempatan).
+func _buat_muka() -> void:
+	var badan := get_node_or_null("Badan") as Node3D
+	if badan == null or badan.get_node_or_null("Muka") != null:
+		return
+	var tekstur := load(MUKA_JALAN) as Texture2D
+	if tekstur == null:
+		push_warning("Muka tidak dimuatkan: " + MUKA_JALAN)
+		return
+	var satah := QuadMesh.new()
+	satah.size = Vector2(MUKA_SAIZ, MUKA_SAIZ)
+	var bahan := StandardMaterial3D.new()
+	bahan.albedo_texture = tekstur
+	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	bahan.alpha_scissor_threshold = 0.25
+	# Tanpa lorekan supaya mata dan mulut kekal jelas dari jauh.
+	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bahan.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var muka := MeshInstance3D.new()
+	muka.name = "Muka"
+	muka.mesh = satah
+	muka.material_override = bahan
+	muka.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	muka.position = MUKA_KEDUDUKAN
+	# QuadMesh menghala ke +Z; pusing 180 darjah supaya menghala ke -Z.
+	muka.rotation_degrees.y = 180.0
+	badan.add_child(muka)
 
 
 ## Mesh jejak bilah. Top level supaya titik dunia boleh dipakai terus.
