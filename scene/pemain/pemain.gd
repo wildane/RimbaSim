@@ -82,20 +82,27 @@ var _tween_badan: Tween
 var _letak_badan := Vector3(0.0, 0.6, 0.0)
 var _badan_asas := Vector3(0.0, 0.6, 0.0)
 
-## Kepala gaya anak patung: kotak kulit di atas badan, muka PNG pada muka
-## depan dan rambut PNG di atasnya. Badan kapsul tinggi 0.85 m (tapak kaki ke
-## 0.85 m), kepala 0.40 m (0.85 m ke 1.25 m), jadi tinggi penuh kira-kira
-## 1.25 m. Badan di 0.425 m; kepala 0.625 m di atasnya.
+## Kepala gaya anak patung: sfera kulit di atas badan, muka PNG pada depan
+## dan rambut PNG di sisi. Badan kapsul tinggi 0.85 m, kepala sfera 0.44 m
+## (0.80 m ke 1.24 m), jadi tinggi penuh kira-kira 1.24 m. Badan di 0.425 m;
+## tengah kepala 0.595 m di atasnya (1.02 m dari tapak kaki). Kepala tenggelam
+## 0.05 m ke dalam badan supaya tiada celah leher.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
-const KEPALA_SAIZ := Vector3(0.42, 0.40, 0.40)
-const KEPALA_KEDUDUKAN := Vector3(0.0, 0.625, 0.0)
-## Warna kulit kotak kepala, sama dengan kulit pada face_01.png.
-const WARNA_KULIT := Color(0.984, 0.961, 0.902)
-## Satah muka dan rambut sedikit di hadapan muka depan kotak (z = -0.20).
-const MUKA_SAIZ := 0.42
-const MUKA_Z := -0.202
-const RAMBUT_SAIZ := 0.55
-const RAMBUT_Z := -0.206
+const KEPALA_SAIZ := Vector3(0.40, 0.44, 0.40)
+const KEPALA_KEDUDUKAN := Vector3(0.0, 0.595, 0.0)
+## Warna kulit kepala, sama dengan kulit pada face_01.png (#FCEBD5).
+## Nilai ditukar ke linear supaya paparan sama seperti PNG.
+const WARNA_KULIT := Color(0.9882, 0.9216, 0.8353)
+## Quad muka: tinggi ikut tinggi kepala, lebar ikut nisbah PNG. PNG ada margin
+## lutsinar di kiri dan kanan, jadi quad lebih lebar daripada kepala supaya
+## muka yang dilukis memenuhi lebar 0.40 m.
+const MUKA_SAIZ := Vector2(0.56, 0.44)
+const MUKA_Z := -0.201
+## Rambut sedikit di belakang muka (0.002 m ke dalam) supaya tidak menutup
+## mata. Dinaikkan 0.04 m supaya ubun dan sisi kepala ditutup.
+const RAMBUT_SAIZ := 0.46
+const RAMBUT_Z := -0.199
+const RAMBUT_Y := 0.04
 const BAJU_SAIZ := 0.5
 const BAJU_Z := -0.302
 
@@ -541,36 +548,43 @@ func _buat_kepala() -> void:
 	kepala.position = KEPALA_KEDUDUKAN
 	badan.add_child(kepala)
 
-	# Kotak kepala berwarna kulit, bukan gambar. Kulit PNG muka sebati
+	# Sfera kepala berwarna kulit, bukan gambar. Kulit PNG muka sebati
 	# dengannya kerana warnanya sama.
-	var kotak := BoxMesh.new()
-	kotak.size = KEPALA_SAIZ
-	var bahan_kotak := StandardMaterial3D.new()
-	bahan_kotak.albedo_color = WARNA_KULIT
-	bahan_kotak.roughness = 0.9
-	var mesh_kotak := MeshInstance3D.new()
-	mesh_kotak.name = "KotakKepala"
-	mesh_kotak.mesh = kotak
-	mesh_kotak.material_override = bahan_kotak
-	kepala.add_child(mesh_kotak)
+	var sfera := SphereMesh.new()
+	sfera.radius = 0.5
+	sfera.height = 1.0
+	sfera.radial_segments = 32
+	sfera.rings = 16
+	var bahan_kulit := StandardMaterial3D.new()
+	bahan_kulit.albedo_color = WARNA_KULIT.srgb_to_linear()
+	bahan_kulit.metallic = 0.0
+	bahan_kulit.roughness = 1.0
+	bahan_kulit.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var mesh_kepala := MeshInstance3D.new()
+	mesh_kepala.name = "BentukKepala"
+	mesh_kepala.mesh = sfera
+	mesh_kepala.scale = KEPALA_SAIZ
+	mesh_kepala.material_override = bahan_kulit
+	kepala.add_child(mesh_kepala)
 
 	_letak_bahagian(kepala, "Muka", Bahagian.MUKA, indeks_muka,
-		MUKA_SAIZ, MUKA_Z, false, Color(1.0, 1.0, 1.0))
+		MUKA_SAIZ, Vector3(0.0, 0.0, MUKA_Z), false, Color(1.0, 1.0, 1.0))
 	_letak_bahagian(kepala, "Rambut", Bahagian.RAMBUT, indeks_rambut,
-		RAMBUT_SAIZ, RAMBUT_Z, true, warna_rambut)
+		Vector2(RAMBUT_SAIZ, RAMBUT_SAIZ),
+		Vector3(0.0, RAMBUT_Y, RAMBUT_Z), true, warna_rambut)
 	_buat_baju(badan)
 
 
 ## Satah PNG 1:1 pada depan kepala. Jika fail tiada, tiada satah dibuat dan
 ## watak kekal warna kulit kosong tanpa ralat.
 func _letak_bahagian(ibu: Node3D, nama: String, senarai: Array[String],
-		indeks: int, saiz: float, z: float, scissor: bool,
+		indeks: int, saiz: Vector2, letak: Vector3, scissor: bool,
 		warna: Color) -> void:
 	var tekstur := Bahagian.muat_tekstur(Bahagian.laluan(senarai, indeks))
 	if tekstur == null:
 		return
 	var satah := QuadMesh.new()
-	satah.size = Vector2(saiz, saiz)
+	satah.size = saiz
 	var bahan := StandardMaterial3D.new()
 	bahan.albedo_texture = tekstur
 	bahan.albedo_color = warna
@@ -593,7 +607,7 @@ func _letak_bahagian(ibu: Node3D, nama: String, senarai: Array[String],
 	bahagian.mesh = satah
 	bahagian.material_override = bahan
 	bahagian.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bahagian.position = Vector3(0.0, 0.0, z)
+	bahagian.position = letak
 	# QuadMesh menghala ke +Z; pusing 180 darjah supaya menghala ke -Z.
 	bahagian.rotation_degrees.y = 180.0
 	ibu.add_child(bahagian)
