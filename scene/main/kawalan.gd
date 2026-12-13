@@ -14,7 +14,7 @@ extends Node3D
 
 @export var jarak_awal := 6.0
 @export var jarak_min := 3.0
-@export var jarak_maks := 30.0
+@export var jarak_maks := 80.0
 ## Cerun kamera dalam darjah. Negatif = kamera di atas titik fokus.
 @export var cerun_awal := -32.0
 @export var cerun_min := -60.0
@@ -29,7 +29,8 @@ extends Node3D
 ## Jejari kotak watak untuk tujuan tap pilih (sedikit lebih besar).
 @export var jejari_pilih := 0.45
 ## Kelajuan pan ikut jarak kamera (meter per piksel = nisbah ini x jarak).
-@export var kepekaan_pan := 0.0016
+## Nilai kecil = pan perlahan dan senang dikawal.
+@export var kepekaan_pan := 0.0008
 ## Dua jari mesti hampir diam selama ini (saat) sebelum mod pusing masuk.
 @export var masa_calon_pusing := 0.35
 ## Jari bergerak lebih daripada ini (piksel) sebelum masa itu = cubit zoom.
@@ -75,6 +76,9 @@ func _ready() -> void:
 			_dipilih.call("set_dipilih", true)
 	_fokus = _titik_pandang(_dipilih)
 	_fokus_sasaran = _fokus
+	# Pastikan tanah tidak terpotong pada zoom paling jauh.
+	if _kamera != null:
+		_kamera.far = maxf(_kamera.far, 500.0)
 	_letak_kamera(1.0)
 	_buat_penunjuk()
 
