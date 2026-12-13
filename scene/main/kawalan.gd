@@ -33,6 +33,13 @@ var _jarak := 6.0
 var _cerun_min_rad := 0.0
 var _cerun_maks_rad := 0.0
 var _dipilih: Node3D
+## Titik pandang kamera. Hanya berubah bila perlu.
+var _fokus := Vector3.ZERO
+var _fokus_sasaran := Vector3.ZERO
+## Kedudukan watak terpilih pada bingkai lepas, untuk ikut geraknya.
+var _pos_lepas := Vector3.ZERO
+## Margin skrin (nisbah) yang dianggap masih kelihatan.
+var _margin_skrin := 0.1
 
 ## Jari yang sedang menyentuh: indeks -> kedudukan.
 var _jari := {}
@@ -50,11 +57,17 @@ func _ready() -> void:
 	_jarak = clampf(jarak_awal, jarak_min, jarak_maks)
 	var semua := get_tree().get_nodes_in_group("pemain")
 	if not semua.is_empty():
-		_pilih(semua[0] as Node3D)
+		_dipilih = semua[0] as Node3D
+		if _dipilih.has_method("set_dipilih"):
+			_dipilih.call("set_dipilih", true)
+		_pos_lepas = _dipilih.global_position
+	_fokus = _titik_pandang(_dipilih)
+	_fokus_sasaran = _fokus
 	_letak_kamera(1.0)
 
 
 ## Pilih satu watak. Hanya watak itu ada cincin tanda.
+## Kamera hanya beralih jika watak baharu berada di luar skrin (dengan margin).
 func _pilih(watak: Node3D) -> void:
 	if watak == null or watak == _dipilih:
 		return
@@ -63,6 +76,31 @@ func _pilih(watak: Node3D) -> void:
 	_dipilih = watak
 	if _dipilih.has_method("set_dipilih"):
 		_dipilih.call("set_dipilih", true)
+	_pos_lepas = _dipilih.global_position
+	if not _kelihatan_di_skrin(_dipilih):
+		_fokus_sasaran = _titik_pandang(_dipilih)
+
+
+## Adakah watak kelihatan dalam skrin, dengan margin di tepi?
+func _kelihatan_di_skrin(watak: Node3D) -> bool:
+	if _kamera == null or watak == null:
+		return false
+	var titik := watak.global_position + Vector3(0.0, tinggi_sasaran, 0.0)
+	if _kamera.is_position_behind(titik):
+		return false
+	var skrin := _kamera.unproject_position(titik)
+	var saiz := get_viewport().get_visible_rect().size
+	var kiri := saiz.x * _margin_skrin
+	var kanan := saiz.x * (1.0 - _margin_skrin)
+	var atas := saiz.y * _margin_skrin
+	var bawah := saiz.y * (1.0 - _margin_skrin)
+	return skrin.x >= kiri and skrin.x <= kanan and skrin.y >= atas \
+		and skrin.y <= bawah
+
+
+func _titik_pandang(watak: Node3D) -> Vector3:
+	var pos := Vector3.ZERO if watak == null else watak.global_position
+	return pos + Vector3(0.0, tinggi_sasaran, 0.0)
 
 
 func _input(event: InputEvent) -> void:
@@ -186,15 +224,21 @@ func _zoom_ke(nilai: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Ikut gerakan watak terpilih tanpa lompat: kamera bergerak sebanyak
+	# mana watak bergerak, dari titik fokus sekarang.
+	if _dipilih != null:
+		var pos := _dipilih.global_position
+		_fokus_sasaran += pos - _pos_lepas
+		_pos_lepas = pos
+	# Beralih perlahan kira-kira 0.4 saat.
+	_fokus = _fokus.lerp(_fokus_sasaran, minf(1.0, delta / 0.4))
 	_letak_kamera(minf(1.0, kelajuan_ikut * delta))
 
 
 func _letak_kamera(laju: float) -> void:
 	if _kamera == null:
 		return
-	var sasaran := Vector3(0.0, tinggi_sasaran, 0.0)
-	if _dipilih != null:
-		sasaran = _dipilih.global_position + Vector3(0.0, tinggi_sasaran, 0.0)
+	var sasaran := _fokus
 	var mengufuk := cos(_cerun) * _jarak
 	var posisi := sasaran + Vector3(
 		sin(_yaw) * mengufuk, -sin(_cerun) * _jarak, cos(_yaw) * mengufuk)
