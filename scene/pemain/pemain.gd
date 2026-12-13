@@ -72,6 +72,21 @@ var _pangsi_senjata: Node3D
 var _senjata_nampak: MeshInstance3D
 var _tween_senjata: Tween
 
+# Jejak bilah: riwayat kedudukan hujung senjata, dibina semula setiap frame.
+const JEJAK_BILANGAN := 10
+const JEJAK_HIDUP := 0.28
+const JEJAK_SELANG := 0.02
+const JEJAK_LEBAR := 0.06
+const JEJAK_MASA := 0.26
+var _jejak: MeshInstance3D
+var _bahan_jejak: ShaderMaterial
+var _titik_pos: Array[Vector3] = []
+var _titik_sisi: Array[Vector3] = []
+var _titik_umur: Array[float] = []
+var _jejak_baki := 0.0
+var _jejak_selang := 0.0
+var _panjang_senjata := 0.0
+
 ## Barang yang dibawa: {id, nama, jenis, kerosakan, bilangan}.
 var inventori: Array[Dictionary] = []
 ## Id senjata yang sedang dilengkapkan. Kosong = tiada senjata.
@@ -82,6 +97,7 @@ func _ready() -> void:
 	kesihatan = kesihatan_maks
 	tenaga = tenaga_maks
 	_buat_senjata_nampak()
+	_buat_jejak()
 	_tanda = get_node_or_null("Tanda") as Node3D
 	set_dipilih(false)
 	tukar_keadaan(Keadaan.DIAM)
@@ -258,11 +274,22 @@ func _kemas_senjata_nampak() -> void:
 		_:
 			_pangsi_senjata.visible = false
 			_senjata_nampak.visible = false
+			_panjang_senjata = 0.0
+			_kosongkan_jejak()
 			return
+	_panjang_senjata = panjang
 	_senjata_nampak.mesh = kotak
 	_senjata_nampak.material_override = bahan
 	# Pangkal senjata di pangsi, hujung naik ke atas.
 	_senjata_nampak.position = Vector3(0.0, panjang * 0.5, 0.0)
+	if _bahan_jejak != null:
+		match senjata_dilengkapkan:
+			"kayu":
+				_bahan_jejak.set_shader_parameter("warna",
+					Color(1.0, 0.8, 0.35, 1.0))
+			"pedang":
+				_bahan_jejak.set_shader_parameter("warna",
+					Color(0.75, 0.86, 1.0, 1.0))
 	_senjata_nampak.visible = true
 	_pangsi_senjata.visible = true
 	_pangsi_senjata.position = KEDUDUKAN_SENJATA_ASAS
@@ -297,6 +324,7 @@ func _ayun_senjata() -> void:
 			SUDUT_SENJATA_ASAS, 0.14)
 		_tween_senjata.parallel().tween_property(_pangsi_senjata, "position",
 			KEDUDUKAN_SENJATA_ASAS, 0.14)
+		_mula_jejak()
 		return
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null:
@@ -305,6 +333,107 @@ func _ayun_senjata() -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(badan, "rotation_degrees:x", -14.0, 0.15)
 	tween.tween_property(badan, "rotation_degrees:x", 0.0, 0.19)
+
+
+## Mesh jejak bilah. Top level supaya titik dunia boleh dipakai terus.
+func _buat_jejak() -> void:
+	_jejak = MeshInstance3D.new()
+	_jejak.name = "JejakBilah"
+	_jejak.mesh = ImmediateMesh.new()
+	_jejak.top_level = true
+	_jejak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_jejak.visible = false
+	_bahan_jejak = ShaderMaterial.new()
+	_bahan_jejak.shader = load("res://shader/jejak_bilah.gdshader")
+	_bahan_jejak.set_shader_parameter("warna", Color(1, 1, 1, 1))
+	_jejak.material_override = _bahan_jejak
+	add_child(_jejak)
+
+
+## Mula merekod jejak untuk satu ayunan.
+func _mula_jejak() -> void:
+	if _jejak == null or _pangsi_senjata == null or not _pangsi_senjata.visible:
+		return
+	_titik_pos.clear()
+	_titik_sisi.clear()
+	_titik_umur.clear()
+	_jejak_baki = JEJAK_MASA
+	_jejak_selang = 0.0
+
+
+func _kosongkan_jejak() -> void:
+	_jejak_baki = 0.0
+	_titik_pos.clear()
+	_titik_sisi.clear()
+	_titik_umur.clear()
+	if _jejak != null:
+		var im := _jejak.mesh as ImmediateMesh
+		if im != null:
+			im.clear_surfaces()
+		_jejak.visible = false
+
+
+## Rekod hujung bilah dan bina semula jalur setiap frame.
+func _kemas_jejak(delta: float) -> void:
+	if _jejak == null:
+		return
+
+	if _jejak_baki > 0.0:
+		_jejak_baki -= delta
+		_jejak_selang -= delta
+		if _jejak_selang <= 0.0:
+			_jejak_selang = JEJAK_SELANG
+			_tambah_titik_jejak()
+
+	for i in _titik_umur.size():
+		_titik_umur[i] += delta
+	while not _titik_umur.is_empty() \
+			and _titik_umur[0] > JEJAK_HIDUP:
+		_titik_umur.remove_at(0)
+		_titik_pos.remove_at(0)
+		_titik_sisi.remove_at(0)
+	while _titik_pos.size() > JEJAK_BILANGAN:
+		_titik_umur.remove_at(0)
+		_titik_pos.remove_at(0)
+		_titik_sisi.remove_at(0)
+
+	var im := _jejak.mesh as ImmediateMesh
+	if im == null:
+		return
+	im.clear_surfaces()
+	if _titik_pos.size() < 2:
+		_jejak.visible = false
+		return
+
+	_jejak.visible = true
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var jumlah := _titik_pos.size()
+	for i in jumlah:
+		var umur := _titik_umur[i]
+		var nisbah := clampf(1.0 - umur / JEJAK_HIDUP, 0.0, 1.0)
+		# Lebar 0.12 m di pangkal, menirus ke hujung.
+		var lebar := JEJAK_LEBAR * nisbah
+		var sisi := _titik_sisi[i] * lebar
+		var p := _titik_pos[i]
+		var v := float(i) / float(jumlah - 1)
+		var warna := Color(1.0, 1.0, 1.0, nisbah)
+		im.surface_set_color(warna)
+		im.surface_set_uv(Vector2(0.0, v))
+		im.surface_add_vertex(p + sisi)
+		im.surface_set_color(warna)
+		im.surface_set_uv(Vector2(1.0, v))
+		im.surface_add_vertex(p - sisi)
+	im.surface_end()
+
+
+func _tambah_titik_jejak() -> void:
+	if _pangsi_senjata == null:
+		return
+	var hujung := _pangsi_senjata.to_global(Vector3(0.0, _panjang_senjata, 0.0))
+	var sisi := _pangsi_senjata.global_transform.basis.x.normalized()
+	_titik_pos.append(hujung)
+	_titik_sisi.append(sisi)
+	_titik_umur.append(0.0)
 
 
 ## Nombor kerosakan terapung di atas watak, naik dan hilang dalam 0.8 saat.
@@ -344,6 +473,8 @@ func set_dipilih(nilai: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_kemas_jejak(delta)
+
 	if keadaan == Keadaan.ROBOH:
 		return
 
