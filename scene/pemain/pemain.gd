@@ -129,6 +129,13 @@ func serang_watak(sasaran: Node3D) -> void:
 		tukar_keadaan(Keadaan.JALAN)
 
 
+## Batal arahan serang yang sedang berjalan.
+func batalkan_serang() -> void:
+	if _sasaran_serang != null:
+		_sasaran_serang = null
+		berhenti()
+
+
 ## Tunjuk atau sembunyi cincin pilihan.
 func set_dipilih(nilai: bool) -> void:
 	if _tanda != null:

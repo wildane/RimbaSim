@@ -71,9 +71,13 @@ var _mod := "cubit"
 var _masa_dua := 0.0
 var _gerak_dua := 0.0
 var _penunjuk: Control
-## Tap tanah terakhir, untuk kesan tap dua kali (lari).
+## Tap terakhir, untuk kesan tap dua kali (lari atau serang).
 var _masa_tap := 0
 var _pos_tap := Vector2.ZERO
+## Watak yang ditap kali terakhir. null = tanah.
+var _tap_watak: Node3D
+## Pemain terakhir yang dipilih, untuk arahan serang dua tap.
+var _pemain_lepas: Node3D
 
 
 func _ready() -> void:
@@ -86,6 +90,8 @@ func _ready() -> void:
 		_dipilih = semua[0] as Node3D
 		if _dipilih.has_method("set_dipilih"):
 			_dipilih.call("set_dipilih", true)
+		if _dipilih.call("boleh_diarah_sekarang"):
+			_pemain_lepas = _dipilih
 	_fokus = _titik_pandang(_dipilih)
 	_fokus_sasaran = _fokus
 	# Pastikan tanah tidak terpotong pada zoom paling jauh.
@@ -112,11 +118,20 @@ func _pilih(watak: Node3D) -> void:
 	# Watak roboh tidak boleh dipilih.
 	if watak.has_method("boleh_dipilih") and not watak.call("boleh_dipilih"):
 		return
+	# Batal arahan serang watak yang dipilih sebelum ini.
+	if _dipilih != null and _dipilih.has_method("batalkan_serang"):
+		_dipilih.call("batalkan_serang")
 	if _dipilih != null and _dipilih.has_method("set_dipilih"):
 		_dipilih.call("set_dipilih", false)
 	_dipilih = watak
 	if _dipilih.has_method("set_dipilih"):
 		_dipilih.call("set_dipilih", true)
+	if _dipilih.call("boleh_diarah_sekarang"):
+		_pemain_lepas = _dipilih
+	else:
+		# NPC yang dipilih: tiada serangan, hanya papar stat.
+		if _dipilih.has_method("batalkan_serang"):
+			_dipilih.call("batalkan_serang")
 	watak_dipilih.emit(_dipilih)
 	if not _kelihatan_di_skrin(_dipilih):
 		_fokus_sasaran = _titik_pandang(_dipilih)
@@ -247,57 +262,65 @@ func _meter_per_piksel() -> float:
 	return _jarak * kepekaan_pan
 
 
-## Tap: watak di bawah jari dipilih. Jika tiada watak, watak terpilih jalan.
+## Tap: watak di bawah jari dipilih. Tap dua kali pada NPC semasa pemain
+## dipilih pula memberi arahan serang. Jika tiada watak, watak terpilih jalan.
 func _ketuk(skrin: Vector2) -> void:
 	if _kamera == null:
 		return
 	var asal := _kamera.project_ray_origin(skrin)
 	var arah := _kamera.project_ray_normal(skrin)
 	var watak := _watak_di_bawah_jari(asal, arah)
+
 	if watak != null:
-		_masa_tap = 0
-		# Pemain terpilih menyerang NPC yang ditap.
-		if _boleh_serang(watak):
-			_dipilih.call("serang_watak", watak)
+		var tap_dua := _rekod_tap(skrin, watak)
+		# Dua tap pada NPC: pemain terakhir yang dipilih menyerang.
+		if tap_dua and _pemain_lepas != null and _boleh_menyerang(_pemain_lepas, watak):
+			_pemain_lepas.call("serang_watak", watak)
+			_pilih(_pemain_lepas)
 			return
-		# Selain itu tap watak = pilih sahaja, bukan arahan jalan.
+		# Satu tap = pilih watak sahaja, tiada serangan.
 		_pilih(watak)
 		return
 
+	var tap_dua := _rekod_tap(skrin, null)
 	var satah := Plane(Vector3.UP, paras_tanah)
 	var titik = satah.intersects_ray(asal, arah)
 	if titik == null or _dipilih == null:
 		return
-
-	# Dua tap cepat dekat tempat sama = lari ke situ.
-	var sekarang := Time.get_ticks_msec()
-	var tap_dua := (sekarang - _masa_tap) <= int(MASA_TAP_DUA * 1000.0) \
-		and skrin.distance_to(_pos_tap) <= JARAK_TAP_DUA and _masa_tap > 0
-	_masa_tap = sekarang
-	_pos_tap = skrin
 
 	# NPC yang dipilih tidak menerima arahan jalan.
 	if not _dipilih.has_method("boleh_diarah_sekarang"):
 		return
 	if not _dipilih.call("boleh_diarah_sekarang"):
 		return
+	# Dua tap cepat pada tanah = lari ke situ.
 	_dipilih.call("jalan_ke", titik, tap_dua)
 
 
-## Pemain terpilih menyerang NPC yang ditap, bukan memilihnya.
-func _boleh_serang(watak: Node3D) -> bool:
-	if _dipilih == null or watak == null or watak == _dipilih:
+## Rekod tap dan beritahu sama ada ia tap dua kali pada sasaran yang sama.
+func _rekod_tap(skrin: Vector2, watak: Node3D) -> bool:
+	var sekarang := Time.get_ticks_msec()
+	var sama_tempat := skrin.distance_to(_pos_tap) <= JARAK_TAP_DUA
+	var cepat := _masa_tap > 0 \
+		and (sekarang - _masa_tap) <= int(MASA_TAP_DUA * 1000.0)
+	var tap_dua := cepat and sama_tempat and _tap_watak == watak
+	_masa_tap = sekarang
+	_pos_tap = skrin
+	_tap_watak = watak
+	return tap_dua
+
+
+## Pemain boleh menyerang watak ini (NPC yang belum roboh).
+func _boleh_menyerang(pemain: Node3D, sasaran: Node3D) -> bool:
+	if pemain == null or sasaran == null or pemain == sasaran:
 		return false
-	if not _dipilih.has_method("boleh_diarah_sekarang"):
+	if not pemain.call("boleh_diarah_sekarang"):
 		return false
-	if not _dipilih.call("boleh_diarah_sekarang"):
+	if not sasaran.has_method("boleh_diarah_sekarang"):
 		return false
-	# Sasaran mesti bukan pemain yang boleh diarah (iaitu NPC).
-	if not watak.has_method("boleh_diarah_sekarang"):
+	if sasaran.call("boleh_diarah_sekarang"):
 		return false
-	if watak.call("boleh_diarah_sekarang"):
-		return false
-	if watak.has_method("boleh_dipilih") and not watak.call("boleh_dipilih"):
+	if sasaran.has_method("boleh_dipilih") and not sasaran.call("boleh_dipilih"):
 		return false
 	return true
 
