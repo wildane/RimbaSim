@@ -82,13 +82,29 @@ var _tween_badan: Tween
 var _letak_badan := Vector3(0.0, 0.6, 0.0)
 var _badan_asas := Vector3(0.0, 0.6, 0.0)
 
-## Muka PNG penuh pada depan badan. Badan kapsul: jejari 0.3 m, tinggi 1.2 m,
-## jadi muka diletak sedikit di luar permukaan depan. Badan di 0.6 m; muka
-## 0.3 m di atasnya bermaksud tengah muka kira-kira 0.9 m dari tapak kaki, dan
-## quad 0.5 m meliputi paras bahu hingga atas kepala.
-const MUKA_JALAN := "res://assets/muka/muka_anime.png"
-const MUKA_SAIZ := 0.5
-const MUKA_KEDUDUKAN := Vector3(0.0, 0.3, -0.335)
+## Kepala gaya anak patung: kotak kulit di atas badan, muka PNG pada muka
+## depan dan rambut PNG di atasnya. Badan kapsul tinggi 0.85 m (tapak kaki ke
+## 0.85 m), kepala 0.40 m (0.85 m ke 1.25 m), jadi tinggi penuh kira-kira
+## 1.25 m. Badan di 0.425 m; kepala 0.625 m di atasnya.
+const Bahagian := preload("res://scene/watak/bahagian.gd")
+const KEPALA_SAIZ := Vector3(0.42, 0.40, 0.40)
+const KEPALA_KEDUDUKAN := Vector3(0.0, 0.625, 0.0)
+## Warna kulit kotak kepala, sama dengan kulit pada face_01.png.
+const WARNA_KULIT := Color(0.984, 0.961, 0.902)
+## Satah muka dan rambut sedikit di hadapan muka depan kotak (z = -0.20).
+const MUKA_SAIZ := 0.42
+const MUKA_Z := -0.202
+const RAMBUT_SAIZ := 0.55
+const RAMBUT_Z := -0.206
+const BAJU_SAIZ := 0.5
+const BAJU_Z := -0.302
+
+## Pilihan PNG setiap watak. NPC memilih sendiri dalam npc.gd.
+@export var indeks_muka := 0
+@export var indeks_rambut := 0
+@export var indeks_baju := 0
+## Warna darab untuk rambut. Putih = warna asal PNG.
+@export var warna_rambut := Color(1.0, 1.0, 1.0)
 
 const ANAK_PANAH_JALAN := "res://scene/busur/anak_panah.gd"
 ## Saiz busur: separuh panjang 0.45 m, lengkok 0.16 m ke depan.
@@ -122,7 +138,7 @@ func _ready() -> void:
 	kesihatan = kesihatan_maks
 	tenaga = tenaga_maks
 	_buat_senjata_nampak()
-	_buat_muka()
+	_buat_kepala()
 	_buat_jejak()
 	_tanda = get_node_or_null("Tanda") as Node3D
 	set_dipilih(false)
@@ -512,47 +528,106 @@ func _ayun_badan() -> void:
 	_tween_badan.parallel().tween_property(badan, "position", _badan_asas, 0.14)
 
 
-## Satah muka dengan tekstur PNG anime lutsinar, 1:1 supaya tidak penyek.
-## Anak kepada Badan supaya muka ikut pusingan dan condong badan, dan menghala
-## ke hadapan watak (-Z tempatan), bukan ke kamera.
-func _buat_muka() -> void:
+## Kepala anak patung: kotak kulit dengan slot muka, rambut dan baju.
+## Semua bahagian anak kepada Badan supaya ikut pusingan dan condong badan,
+## dan semuanya menghala ke hadapan watak (-Z tempatan), bukan ke kamera.
+func _buat_kepala() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
-	if badan == null or badan.get_node_or_null("Muka") != null:
+	if badan == null or badan.get_node_or_null("Kepala") != null:
 		return
-	var tekstur := load(MUKA_JALAN) as Texture2D
+
+	var kepala := Node3D.new()
+	kepala.name = "Kepala"
+	kepala.position = KEPALA_KEDUDUKAN
+	badan.add_child(kepala)
+
+	# Kotak kepala berwarna kulit, bukan gambar. Kulit PNG muka sebati
+	# dengannya kerana warnanya sama.
+	var kotak := BoxMesh.new()
+	kotak.size = KEPALA_SAIZ
+	var bahan_kotak := StandardMaterial3D.new()
+	bahan_kotak.albedo_color = WARNA_KULIT
+	bahan_kotak.roughness = 0.9
+	var mesh_kotak := MeshInstance3D.new()
+	mesh_kotak.name = "KotakKepala"
+	mesh_kotak.mesh = kotak
+	mesh_kotak.material_override = bahan_kotak
+	kepala.add_child(mesh_kotak)
+
+	_letak_bahagian(kepala, "Muka", Bahagian.MUKA, indeks_muka,
+		MUKA_SAIZ, MUKA_Z, false, Color(1.0, 1.0, 1.0))
+	_letak_bahagian(kepala, "Rambut", Bahagian.RAMBUT, indeks_rambut,
+		RAMBUT_SAIZ, RAMBUT_Z, true, warna_rambut)
+	_buat_baju(badan)
+
+
+## Satah PNG 1:1 pada depan kepala. Jika fail tiada, tiada satah dibuat dan
+## watak kekal warna kulit kosong tanpa ralat.
+func _letak_bahagian(ibu: Node3D, nama: String, senarai: Array[String],
+		indeks: int, saiz: float, z: float, scissor: bool,
+		warna: Color) -> void:
+	var tekstur := Bahagian.muat_tekstur(Bahagian.laluan(senarai, indeks))
 	if tekstur == null:
-		push_warning("Muka tidak dimuatkan: " + MUKA_JALAN)
 		return
-	# Tetapan import PNG tidak menyimpan mipmap, jadi mipmap dibina di sini
-	# supaya muka tidak berkelip bila kamera jauh.
-	var imej := tekstur.get_image()
-	if imej != null and not imej.is_empty():
-		if not imej.has_mipmaps():
-			imej.generate_mipmaps()
-		tekstur = ImageTexture.create_from_image(imej)
 	var satah := QuadMesh.new()
-	satah.size = Vector2(MUKA_SAIZ, MUKA_SAIZ)
+	satah.size = Vector2(saiz, saiz)
 	var bahan := StandardMaterial3D.new()
-	# Warna asal PNG dikekalkan: albedo putih, tiada tint.
 	bahan.albedo_texture = tekstur
-	bahan.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	# Alpha scissor: tepi bersih dan tiada masalah susunan pada renderer mobile.
-	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	bahan.alpha_scissor_threshold = 0.4
+	bahan.albedo_color = warna
+	if scissor:
+		# Alpha scissor: tepi bersih dan tiada masalah susunan pada mobile.
+		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		bahan.alpha_scissor_threshold = 0.4
+	else:
+		# Alpha lembut: tepi muka tidak bergerigi.
+		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bahan.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	# Tanpa lorekan supaya mata dan mulut kekal jelas dari jauh.
 	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# Mipmap elak kelipan bila kamera jauh; anisotropic kekalkan tepi condong.
-	bahan.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	bahan.texture_filter = \
+		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var muka := MeshInstance3D.new()
-	muka.name = "Muka"
-	muka.mesh = satah
-	muka.material_override = bahan
-	muka.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	muka.position = MUKA_KEDUDUKAN
+	var bahagian := MeshInstance3D.new()
+	bahagian.name = nama
+	bahagian.mesh = satah
+	bahagian.material_override = bahan
+	bahagian.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bahagian.position = Vector3(0.0, 0.0, z)
 	# QuadMesh menghala ke +Z; pusing 180 darjah supaya menghala ke -Z.
-	muka.rotation_degrees.y = 180.0
-	badan.add_child(muka)
+	bahagian.rotation_degrees.y = 180.0
+	ibu.add_child(bahagian)
+
+
+## Slot baju di depan badan. Tanpa PNG, satah lutsinar kosong dan tidak
+## kelihatan. Untuk isi, tambah "res://assets/baju/baju_01.png" dalam
+## senarai Bahagian.BAJU.
+func _buat_baju(badan: Node3D) -> void:
+	if badan.get_node_or_null("Baju") != null:
+		return
+	var satah := QuadMesh.new()
+	satah.size = Vector2(BAJU_SAIZ, BAJU_SAIZ)
+	var bahan := StandardMaterial3D.new()
+	var tekstur := Bahagian.muat_tekstur(Bahagian.laluan(Bahagian.BAJU, indeks_baju))
+	if tekstur != null:
+		bahan.albedo_texture = tekstur
+		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		bahan.alpha_scissor_threshold = 0.4
+	else:
+		bahan.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bahan.texture_filter = \
+		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var baju := MeshInstance3D.new()
+	baju.name = "Baju"
+	baju.mesh = satah
+	baju.material_override = bahan
+	baju.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	baju.position = Vector3(0.0, 0.0, BAJU_Z)
+	baju.rotation_degrees.y = 180.0
+	badan.add_child(baju)
 
 
 ## Mesh jejak bilah. Top level supaya titik dunia boleh dipakai terus.

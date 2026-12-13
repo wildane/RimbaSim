@@ -7,9 +7,26 @@ extends "res://scene/pemain/pemain.gd"
 @export var masa_diam_min := 1.0
 @export var masa_diam_maks := 3.0
 
+## Warna darab rambut untuk NPC. Putih = warna asal PNG; yang lain memberi
+## variasi supaya NPC tidak kelihatan serupa walaupun guna PNG sama.
+const WARNA_RAMBUT_NPC: Array[Color] = [
+	Color(1.0, 1.0, 1.0),
+	Color(1.0, 0.82, 0.6),
+	Color(0.8, 0.62, 0.48),
+	Color(1.0, 0.95, 0.85),
+]
+
 var _rumah := Vector3.ZERO
 var _masa_diam := 0.0
 var _rng := RandomNumberGenerator.new()
+
+
+## Pilih muka dan rambut sebelum bahagian watak dibina dalam _ready.
+func _init() -> void:
+	var bilangan_rambut := maxi(1, Bahagian.RAMBUT.size())
+	indeks_rambut = randi() % bilangan_rambut
+	indeks_muka = randi() % maxi(1, Bahagian.MUKA.size())
+	warna_rambut = WARNA_RAMBUT_NPC[randi() % WARNA_RAMBUT_NPC.size()]
 
 
 func _ready() -> void:

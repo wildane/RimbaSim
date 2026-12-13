@@ -23,7 +23,7 @@ roughness = 0.95
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_watak"]
 radius = 0.3
-height = 1.2
+height = 0.85
 radial_segments = 24
 rings = 6
 
@@ -105,7 +105,7 @@ surface_material_override/0 = SubResource("Material_tanah")
 script = ExtResource("1_pemain")
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Pemain"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
 mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_pemain")
 
@@ -121,7 +121,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, 0)
 script = ExtResource("1_pemain")
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Pemain2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
 mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_pemain2")
 
@@ -138,7 +138,7 @@ script = ExtResource("4_npc")
 kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
 mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_npc1")
 
@@ -155,7 +155,7 @@ script = ExtResource("4_npc")
 kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
 mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_npc2")
 
@@ -172,7 +172,7 @@ script = ExtResource("4_npc")
 kerosakan = 5.0
 
 [node name="Badan" type="MeshInstance3D" parent="Watak/Npc3"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
 mesh = SubResource("CapsuleMesh_watak")
 surface_material_override/0 = SubResource("Material_npc3")
 
