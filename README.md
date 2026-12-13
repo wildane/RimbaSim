@@ -24,5 +24,8 @@ muka, satu rambut dan satu baju daripada senarai dalam
    `scene/watak/bahagian.gd`.
 4. Jika fail tiada, watak guna warna kulit kosong tanpa ralat.
 
-Muka diletak pada muka depan kotak kepala (0.42 x 0.42 m), rambut di atasnya
-(0.55 x 0.55 m), dan baju di depan badan (0.5 x 0.5 m).
+Muka dan rambut diunjurkan dari depan pada sfera kepala oleh
+`shader/muka.gdshader` dan `shader/rambut.gdshader`. Kawasan PNG yang
+mengambil ruang 0.52 x 0.42 m pada kepala (rambut 1.05 kali lebih besar), jadi
+wajah melengkung ikut kepala dan tiada jalur kulit kosong di atas. Baju di
+depan badan (0.5 x 0.5 m).

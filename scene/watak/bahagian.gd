@@ -4,11 +4,11 @@ extends RefCounted
 ## Untuk tambah bahagian baru: letak PNG 512x512 berlatar lutsinar dalam folder
 ## yang betul dan tambah laluannya di sini. Komen ringkas ada dalam README.md.
 
-## Muka menutup muka depan kotak kepala (0.42 x 0.42 m).
+## Muka diunjurkan pada sfera kepala dari depan (kawasan 0.52 x 0.42 m).
 const MUKA: Array[String] = [
 	"res://assets/muka/face_01.png",
 ]
-## Rambut di atas muka, sedikit lebih ke hadapan (0.55 x 0.55 m).
+## Rambut diunjurkan pada sfera yang 1.05 kali kepala (0.546 x 0.441 m).
 const RAMBUT: Array[String] = [
 	"res://assets/rambut/hair_01.png",
 ]

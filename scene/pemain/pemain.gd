@@ -82,27 +82,26 @@ var _tween_badan: Tween
 var _letak_badan := Vector3(0.0, 0.6, 0.0)
 var _badan_asas := Vector3(0.0, 0.6, 0.0)
 
-## Kepala gaya anak patung: sfera kulit di atas badan, muka PNG pada depan
-## dan rambut PNG di sisi. Badan kapsul tinggi 0.85 m, kepala sfera 0.44 m
-## (0.80 m ke 1.24 m), jadi tinggi penuh kira-kira 1.24 m. Badan di 0.425 m;
+## Kepala gaya anak patung: sfera kulit dengan muka dan rambut diunjurkan dari
+## depan, bukan kuad rata. Badan kapsul tinggi 0.85 m, kepala sfera 0.42 m
+## (0.81 m ke 1.23 m), jadi tinggi penuh kira-kira 1.23 m. Badan di 0.425 m;
 ## tengah kepala 0.595 m di atasnya (1.02 m dari tapak kaki). Kepala tenggelam
-## 0.05 m ke dalam badan supaya tiada celah leher.
+## 0.04 m ke dalam badan supaya tiada celah leher.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
-const KEPALA_SAIZ := Vector3(0.40, 0.44, 0.40)
+const KEPALA_LEBAR := 0.36
+const KEPALA_TINGGI := 0.42
+const KEPALA_DALAM := 0.38
 const KEPALA_KEDUDUKAN := Vector3(0.0, 0.595, 0.0)
-## Warna kulit kepala, sama dengan kulit pada face_01.png (#FCEBD5).
-## Nilai ditukar ke linear supaya paparan sama seperti PNG.
-const WARNA_KULIT := Color(0.9882, 0.9216, 0.8353)
-## Quad muka: tinggi ikut tinggi kepala, lebar ikut nisbah PNG. PNG ada margin
-## lutsinar di kiri dan kanan, jadi quad lebih lebar daripada kepala supaya
-## muka yang dilukis memenuhi lebar 0.40 m.
-const MUKA_SAIZ := Vector2(0.56, 0.44)
-const MUKA_Z := -0.201
-## Rambut sedikit di belakang muka (0.002 m ke dalam) supaya tidak menutup
-## mata. Dinaikkan 0.04 m supaya ubun dan sisi kepala ditutup.
-const RAMBUT_SAIZ := 0.46
-const RAMBUT_Z := -0.199
-const RAMBUT_Y := 0.04
+## Warna kulit kosong pada kepala, disampel daripada face_01.png.
+const WARNA_KULIT := Color8(251, 245, 230)
+## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.26 m dan separuh
+## tinggi 0.21 m. Kepala PNG dalam imej (360/512 lebar) jadi tepat 0.36 m.
+const MUKA_LEBAR := 0.26
+const MUKA_TINGGI := 0.21
+## Lapisan rambut: sfera 1.05 kali kepala, tekstur dinaikkan 0.113 UV supaya
+## bangs duduk di atas mata.
+const RAMBUT_BESAR := 1.05
+const RAMBUT_ANJAK := 0.113
 const BAJU_SAIZ := 0.5
 const BAJU_Z := -0.302
 
@@ -548,69 +547,67 @@ func _buat_kepala() -> void:
 	kepala.position = KEPALA_KEDUDUKAN
 	badan.add_child(kepala)
 
-	# Sfera kepala berwarna kulit, bukan gambar. Kulit PNG muka sebati
-	# dengannya kerana warnanya sama.
+	# Sfera kepala. Jejari sfera dalam meter supaya shader boleh guna VERTEX
+	# terus; skala z kecil cuma jadikan kepala 0.38 m dalam.
 	var sfera := SphereMesh.new()
-	sfera.radius = 0.5
-	sfera.height = 1.0
+	sfera.radius = KEPALA_LEBAR * 0.5
+	sfera.height = KEPALA_TINGGI
 	sfera.radial_segments = 32
 	sfera.rings = 16
-	var bahan_kulit := StandardMaterial3D.new()
-	bahan_kulit.albedo_color = WARNA_KULIT.srgb_to_linear()
-	bahan_kulit.metallic = 0.0
-	bahan_kulit.roughness = 1.0
-	bahan_kulit.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var nisbah_dalam := KEPALA_DALAM / KEPALA_LEBAR
+	var bahan_muka := _bahan_unjuran("res://shader/muka.gdshader",
+		Bahagian.MUKA, indeks_muka, 1.0)
 	var mesh_kepala := MeshInstance3D.new()
 	mesh_kepala.name = "BentukKepala"
 	mesh_kepala.mesh = sfera
-	mesh_kepala.scale = KEPALA_SAIZ
-	mesh_kepala.material_override = bahan_kulit
+	mesh_kepala.scale = Vector3(1.0, 1.0, nisbah_dalam)
+	if bahan_muka != null:
+		bahan_muka.set_shader_parameter("kulit", WARNA_KULIT)
+		mesh_kepala.material_override = bahan_muka
+	else:
+		# Tiada PNG muka: kepala kekal warna kulit kosong.
+		var bahan_kulit := StandardMaterial3D.new()
+		bahan_kulit.albedo_color = WARNA_KULIT.srgb_to_linear()
+		bahan_kulit.roughness = 1.0
+		mesh_kepala.material_override = bahan_kulit
 	kepala.add_child(mesh_kepala)
 
-	_letak_bahagian(kepala, "Muka", Bahagian.MUKA, indeks_muka,
-		MUKA_SAIZ, Vector3(0.0, 0.0, MUKA_Z), false, Color(1.0, 1.0, 1.0))
-	_letak_bahagian(kepala, "Rambut", Bahagian.RAMBUT, indeks_rambut,
-		Vector2(RAMBUT_SAIZ, RAMBUT_SAIZ),
-		Vector3(0.0, RAMBUT_Y, RAMBUT_Z), true, warna_rambut)
+	# Lapisan rambut: sfera kedua, sedikit lebih besar, shader unjuran sama.
+	var bahan_rambut := _bahan_unjuran("res://shader/rambut.gdshader",
+		Bahagian.RAMBUT, indeks_rambut, RAMBUT_BESAR)
+	if bahan_rambut != null:
+		bahan_rambut.set_shader_parameter("warna", warna_rambut)
+		var sfera_rambut := SphereMesh.new()
+		sfera_rambut.radius = sfera.radius * RAMBUT_BESAR
+		sfera_rambut.height = sfera.height * RAMBUT_BESAR
+		sfera_rambut.radial_segments = 32
+		sfera_rambut.rings = 16
+		var mesh_rambut := MeshInstance3D.new()
+		mesh_rambut.name = "Rambut"
+		mesh_rambut.mesh = sfera_rambut
+		mesh_rambut.scale = Vector3(1.0, 1.0, nisbah_dalam)
+		mesh_rambut.material_override = bahan_rambut
+		mesh_rambut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kepala.add_child(mesh_rambut)
 	_buat_baju(badan)
 
 
-## Satah PNG 1:1 pada depan kepala. Jika fail tiada, tiada satah dibuat dan
-## watak kekal warna kulit kosong tanpa ralat.
-func _letak_bahagian(ibu: Node3D, nama: String, senarai: Array[String],
-		indeks: int, saiz: Vector2, letak: Vector3, scissor: bool,
-		warna: Color) -> void:
+## Bahan unjuran untuk satu PNG bahagian. `kali` membesarkan kawasan unjuran
+## ikut saiz lapisan, jadi rambut kekal sejajar dengan muka. Pulang null jika
+## PNG tiada supaya watak kekal warna kulit kosong tanpa ralat.
+func _bahan_unjuran(laluan_shader: String, senarai: Array[String],
+		indeks: int, kali: float) -> ShaderMaterial:
 	var tekstur := Bahagian.muat_tekstur(Bahagian.laluan(senarai, indeks))
 	if tekstur == null:
-		return
-	var satah := QuadMesh.new()
-	satah.size = saiz
-	var bahan := StandardMaterial3D.new()
-	bahan.albedo_texture = tekstur
-	bahan.albedo_color = warna
-	if scissor:
-		# Alpha scissor: tepi bersih dan tiada masalah susunan pada mobile.
-		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		bahan.alpha_scissor_threshold = 0.4
-	else:
-		# Alpha lembut: tepi muka tidak bergerigi.
-		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		bahan.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-	# Tanpa lorekan supaya mata dan mulut kekal jelas dari jauh.
-	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	# Mipmap elak kelipan bila kamera jauh; anisotropic kekalkan tepi condong.
-	bahan.texture_filter = \
-		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var bahagian := MeshInstance3D.new()
-	bahagian.name = nama
-	bahagian.mesh = satah
-	bahagian.material_override = bahan
-	bahagian.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bahagian.position = letak
-	# QuadMesh menghala ke +Z; pusing 180 darjah supaya menghala ke -Z.
-	bahagian.rotation_degrees.y = 180.0
-	ibu.add_child(bahagian)
+		return null
+	var bahan := ShaderMaterial.new()
+	bahan.shader = load(laluan_shader)
+	bahan.set_shader_parameter("tex", tekstur)
+	bahan.set_shader_parameter("lebar", MUKA_LEBAR * kali)
+	bahan.set_shader_parameter("tinggi", MUKA_TINGGI * kali)
+	if kali > 1.0:
+		bahan.set_shader_parameter("anjak", RAMBUT_ANJAK)
+	return bahan
 
 
 ## Slot baju di depan badan. Tanpa PNG, satah lutsinar kosong dan tidak

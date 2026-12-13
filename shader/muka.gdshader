@@ -1,0 +1,32 @@
+shader_type spatial;
+render_mode unshaded, cull_back;
+
+// Unjuran depan: tekstur muka dipetakan ikut kedudukan tempatan vertex pada
+// sfera kepala, bukan ikut UV mesh. Jadi muka melengkung bersama kepala dan
+// tiada lagi kuad rata yang terapung di depan.
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+// Warna kulit untuk bahagian kosong: atas ubun, bawah dagu dan sisi.
+uniform vec3 kulit : source_color = vec3(0.984, 0.961, 0.902);
+// Separuh lebar dan separuh tinggi kawasan PNG yang dipetakan ke kepala.
+uniform float lebar = 0.26;
+uniform float tinggi = 0.21;
+
+varying vec3 pos_tempatan;
+
+void vertex() {
+	// VERTEX dalam vertex() ialah ruang tempatan mesh (meter untuk sfera ini).
+	pos_tempatan = VERTEX;
+}
+
+void fragment() {
+	vec2 uv = vec2(pos_tempatan.x / (2.0 * lebar) + 0.5,
+		0.5 - pos_tempatan.y / (2.0 * tinggi));
+	vec4 c = texture(tex, uv);
+	// Luar kawasan PNG: guna kulit kosong.
+	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+		c.a = 0.0;
+	}
+	// Belakang kepala: kulit kosong, bukan muka.
+	float depan = smoothstep(0.02, 0.14, -pos_tempatan.z);
+	ALBEDO = mix(kulit, c.rgb, c.a * depan);
+}
