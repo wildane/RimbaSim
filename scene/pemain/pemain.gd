@@ -178,12 +178,15 @@ const TENGKORAK_TINGGI := 0.28
 const TENGKORAK_DALAM := 0.30
 ## Pusat tengkorak dalam ruang Badan: 1.07 m - 0.69 m = 0.38 m.
 const TENGKORAK_KEDUDUKAN := Vector3(0.0, 0.38, -0.008)
-## Rahang menirus: 0.28 m lebar di atas, 0.20 m lebar di dagu, 0.05 m tinggi,
-## pusat 0.92 m dan diaju 0.012 m ke hadapan. Dagu di 0.895 m.
-const RAHANG_ATAS := 0.14
-const RAHANG_BAWAH := 0.10
-const RAHANG_TINGGI := 0.05
-const RAHANG_KEDUDUKAN := Vector3(0.0, 0.23, -0.012)
+## Rahang menirus ikut garis muka: jejari 0.092 m di atas (0.945 m), 0.086 m
+## di tengah dan 0.046 m di dagu (0.895 m). Hujung bawahnya kecil dan duduk
+## di dalam camfer bahu, jadi tiada cakera rata atau bebibir kelihatan.
+const RAHANG_ATAS := 0.092
+const RAHANG_TENGAH := 0.086
+const RAHANG_BAWAH := 0.046
+const RAHANG_ATAS_Y := 0.945
+const RAHANG_TENGAH_Y := 0.915
+const RAHANG_BAWAH_Y := 0.895
 ## Titik tulang kepala dan nod pemandu: pusat kepala 1.058 m.
 const KEPALA_KEDUDUKAN := Vector3(0.0, 0.368, 0.0)
 ## Muka: separuh depan sfera 0.2816 x 0.3256 x 0.2948 m. Saiz mesh sama
@@ -191,8 +194,8 @@ const KEPALA_KEDUDUKAN := Vector3(0.0, 0.368, 0.0)
 const MUKA_MESH_LEBAR := 0.2816
 const MUKA_MESH_TINGGI := 0.3256
 const MUKA_MESH_DALAM := 0.2948
-## Muka dipotong di bawah 0.94 m supaya rahang kelihatan, dan di atas 1.20 m.
-const MUKA_POTONG_BAWAH := 0.94
+## Muka dipotong tepat pada garis dagu 0.895 m, dan di atas 1.20 m.
+const MUKA_POTONG_BAWAH := 0.895
 const MUKA_POTONG_ATAS := 1.20
 ## Muka duduk 0.003 m di depan permukaan depan tengkorak.
 const MUKA_KEDUDUKAN := Vector3(0.0, 1.055 - 1.058, -0.0127)
@@ -893,15 +896,9 @@ func _buat_tubuh() -> void:
 		Transform3D(Basis().scaled(Vector3(1.0, 1.0,
 			TENGKORAK_DALAM / TENGKORAK_LEBAR)), TENGKORAK_KEDUDUKAN),
 		b_kepala, bahan_kulit, kumpulan)
-	# Rahang menirus: 0.28 m lebar di atas, 0.20 m lebar di dagu, 0.05 m tinggi.
-	var silinder_rahang := CylinderMesh.new()
-	silinder_rahang.top_radius = RAHANG_ATAS
-	silinder_rahang.bottom_radius = RAHANG_BAWAH
-	silinder_rahang.height = RAHANG_TINGGI
-	silinder_rahang.radial_segments = 8
-	silinder_rahang.rings = 1
-	_tambah_bahagian(silinder_rahang,
-		Transform3D(Basis(), RAHANG_KEDUDUKAN), b_kepala, bahan_kulit, kumpulan)
+	# Rahang menirus ikut garis muka. Tiada penutup rata terdedah: bumbung
+	# naik ke dalam tengkorak dan dagu ditutup di dalam camfer bahu.
+	_tambah_bahagian(_mesh_rahang(), Transform3D(), b_kepala, bahan_kulit, kumpulan)
 
 	# Lengan: lengan atas ikut tulang bahu, lengan bawah dan tangan ikut tulang
 	# lengan. Tangan sfera kekal bulat.
@@ -1239,9 +1236,9 @@ func _hayun_lengan_kanan() -> void:
 		HAYUN_BALIK)
 
 
-## Muka: separuh depan sfera 0.2816 x 0.3256 x 0.2948 m, dipotong pada garis
-## dagu 0.94 m dan di atas 1.20 m. Koordinat tempatan sama seperti sfera kepala
-## lama, jadi unjuran PNG dalam shader tidak berubah.
+## Muka: separuh depan sfera 0.2816 x 0.3256 x 0.2948 m, dipotong tepat pada
+## garis dagu 0.895 m dan di atas 1.20 m. Koordinat tempatan sama seperti sfera
+## kepala lama, jadi unjuran PNG dalam shader tidak berubah.
 func _mesh_muka() -> ArrayMesh:
 	var rx := MUKA_MESH_LEBAR * 0.5
 	var ry := MUKA_MESH_TINGGI * 0.5
@@ -1273,6 +1270,65 @@ func _mesh_muka() -> ArrayMesh:
 	var muka := ArrayMesh.new()
 	muka.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return muka
+
+
+## Rahang menirus tanpa penutup rata yang terdedah: cincin sisi dari 0.945 m
+## turun ke dagu 0.895 m, bumbung naik ke dalam tengkorak, dan penutup bawah
+## kecil yang duduk di dalam camfer bahu.
+func _mesh_rahang() -> ArrayMesh:
+	var radial := 8
+	# Tinggi dunia ditukar ke ruang Badan: kepala dibina 0.69 m di atas asalan.
+	var asas := -_letak_badan.y
+	var profil := [
+		[RAHANG_ATAS, RAHANG_ATAS_Y + asas],
+		[RAHANG_TENGAH, RAHANG_TENGAH_Y + asas],
+		[RAHANG_BAWAH, RAHANG_BAWAH_Y + asas],
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Bahan rahang warna pejal, jadi UV sifar memadai.
+	st.set_uv(Vector2.ZERO)
+	for i in profil.size() - 1:
+		var atas: Array = profil[i]
+		var bawah: Array = profil[i + 1]
+		for j in radial:
+			var a0 := TAU * float(j) / radial
+			var a1 := TAU * float(j + 1) / radial
+			var ua0 := Vector3(atas[0] * cos(a0), atas[1], atas[0] * sin(a0))
+			var ua1 := Vector3(atas[0] * cos(a1), atas[1], atas[0] * sin(a1))
+			var la0 := Vector3(bawah[0] * cos(a0), bawah[1], bawah[0] * sin(a0))
+			var la1 := Vector3(bawah[0] * cos(a1), bawah[1], bawah[0] * sin(a1))
+			st.add_vertex(ua0)
+			st.add_vertex(ua1)
+			st.add_vertex(la0)
+			st.add_vertex(ua1)
+			st.add_vertex(la1)
+			st.add_vertex(la0)
+	# Bumbung: dari bibir atas rahang naik ke dalam tengkorak, supaya tiada
+	# permukaan rata menghadap ke atas di bawah kepala.
+	var hujung := Vector3(0.0, RAHANG_ATAS_Y + 0.019 + asas, 0.0)
+	for j in radial:
+		var a0 := TAU * float(j) / radial
+		var a1 := TAU * float(j + 1) / radial
+		st.add_vertex(hujung)
+		st.add_vertex(Vector3(RAHANG_ATAS * cos(a1), RAHANG_ATAS_Y + asas,
+			RAHANG_ATAS * sin(a1)))
+		st.add_vertex(Vector3(RAHANG_ATAS * cos(a0), RAHANG_ATAS_Y + asas,
+			RAHANG_ATAS * sin(a0)))
+	# Penutup bawah kecil di dagu; ia berada di dalam camfer bahu.
+	var pusat_bawah := Vector3(0.0, RAHANG_BAWAH_Y + asas, 0.0)
+	for j in radial:
+		var a0 := TAU * float(j) / radial
+		var a1 := TAU * float(j + 1) / radial
+		st.add_vertex(pusat_bawah)
+		st.add_vertex(Vector3(RAHANG_BAWAH * cos(a0), RAHANG_BAWAH_Y + asas,
+			RAHANG_BAWAH * sin(a0)))
+		st.add_vertex(Vector3(RAHANG_BAWAH * cos(a1), RAHANG_BAWAH_Y + asas,
+			RAHANG_BAWAH * sin(a1)))
+	st.generate_normals()
+	# Indeks diperlukan kerana mesh gabungan membaca ARRAY_INDEX.
+	st.index()
+	return st.commit()
 
 
 ## Kepala anak patung: tengkorak dan rahang dalam mesh gabungan, muka dan
