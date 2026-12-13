@@ -106,14 +106,20 @@ var _pegangan_kanan := Transform3D.IDENTITY
 var _pegangan_kiri := Transform3D.IDENTITY
 
 ## Watak ringkas: badan, kaki, kasut, lengan dan kepala berbingkai anak patung.
-## Tiada leher: bahagian bawah kepala masuk 0.03 m ke dalam badan. Tinggi penuh
-## 1.25 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m ke
-## 0.91 m, kepala sfera 0.37 m dari 0.88 m ke 1.25 m. Semua guna mesh asas
-## Godot dan tiada tulang.
+## Tiada leher: bahagian bawah kepala masuk 0.015 m ke dalam badan. Tinggi
+## penuh 1.27 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m
+## ke 0.85 m, bahu menirus ke 0.91 m, camfer bulat di 0.90 m, kepala sfera
+## 0.37 m dari 0.895 m ke 1.265 m. Semua guna mesh asas Godot dan tiada tulang.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
-## Badan: bahu 0.38 m lebar, 0.22 m dalam, pinggul mengecil ke 0.29 m.
+## Badan: lebar 0.38 m dan 0.22 m dalam di 0.85 m, menirus ke 0.21 m lebar di
+## 0.91 m, pinggul mengecil ke 0.29 m. Camfer bulat 0.28 m lebar dan 0.09 m
+## tinggi di 0.90 m menutup hujung menirus supaya bahu licin, bukan rata.
 const BADAN_PINGGUL := 0.47
 const BADAN_BAHU := 0.91
+const BADAN_BAHU_PENUH := 0.85
+const BAHU_CAMFER_LEBAR := 0.28
+const BAHU_CAMFER_TINGGI := 0.09
+const BAHU_CAMFER_KEDUDUKAN := 0.90
 ## Kaki: pinggul 0.47 m, lutut 0.28 m, kasut bawah 0.00 m.
 const KAKI_JARAK := 0.075
 const KAKI_JEJARI := 0.075
@@ -159,9 +165,9 @@ const NAFAS_AYUN := 2.0
 const KEPALA_LEBAR := 0.32
 const KEPALA_TINGGI := 0.37
 const KEPALA_DALAM := 0.335
-## Pusat kepala di 1.065 m: 0.88 m hingga 1.25 m, bawahnya masuk 0.03 m ke
+## Pusat kepala di 1.08 m: 0.895 m hingga 1.265 m, bawahnya masuk 0.015 m ke
 ## dalam badan di 0.91 m.
-const KEPALA_KEDUDUKAN := Vector3(0.0, 0.375, 0.0)
+const KEPALA_KEDUDUKAN := Vector3(0.0, 0.39, 0.0)
 ## Warna kulit kosong pada kepala, disampel daripada face_01.png.
 const WARNA_KULIT := Color8(251, 245, 230)
 ## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.234 m dan separuh
@@ -687,7 +693,7 @@ func _buat_tubuh() -> void:
 		if tekstur_baju != null:
 			bahan_badan.albedo_texture = tekstur_baju
 			bahan_badan.texture_repeat = true
-			bahan_badan.uv1_scale = Vector3(1.0, 1.2, 1.0)
+			bahan_badan.uv1_scale = Vector3(1.0, 1.04, 1.0)
 			bahan_badan.albedo_color = rona_baju
 		else:
 			bahan_badan.albedo_color = WARNA_BAJU * rona_baju
@@ -723,6 +729,37 @@ func _buat_tubuh() -> void:
 	_lengan_kanan.rotation_degrees = Vector3(0.0, 0.0, LENGAN_SUDUT)
 	_lengan_kiri_asas = _lengan_kiri.rotation_degrees
 	_lengan_kanan_asas = _lengan_kanan.rotation_degrees
+	# Bahu menirus: silinder 0.06 m dari 0.85 m ke 0.91 m, lebar 0.38 m ke
+	# 0.21 m. Warna pejal biru, jadi tekstur belang badan berhenti di bawahnya.
+	var silinder_bahu := CylinderMesh.new()
+	silinder_bahu.top_radius = 0.105
+	silinder_bahu.bottom_radius = 0.19
+	silinder_bahu.height = BADAN_BAHU - BADAN_BAHU_PENUH
+	silinder_bahu.radial_segments = 16
+	silinder_bahu.rings = 1
+	var bahu_menirus := MeshInstance3D.new()
+	bahu_menirus.name = "BahuMenirus"
+	bahu_menirus.mesh = silinder_bahu
+	bahu_menirus.position = Vector3(0.0,
+		(BADAN_BAHU + BADAN_BAHU_PENUH) * 0.5 - _letak_badan.y, 0.0)
+	bahu_menirus.scale = Vector3(1.0, 1.0, 0.579)
+	bahu_menirus.material_override = bahan_baju_semua
+	badan.add_child(bahu_menirus)
+	# Camfer bulat: sfera ditekan rata, 0.28 m lebar dan 0.09 m tinggi, duduk
+	# di atas hujung menirus supaya bahu licin dan kepala tidak nampak tenggelam.
+	var sfera_camfer := SphereMesh.new()
+	sfera_camfer.radius = BAHU_CAMFER_LEBAR * 0.5
+	sfera_camfer.height = BAHU_CAMFER_TINGGI
+	sfera_camfer.radial_segments = 24
+	sfera_camfer.rings = 12
+	var camfer := MeshInstance3D.new()
+	camfer.name = "CamferBahu"
+	camfer.mesh = sfera_camfer
+	camfer.position = Vector3(0.0, BAHU_CAMFER_KEDUDUKAN - _letak_badan.y, 0.0)
+	# Kedalaman 0.14 m supaya dagu dan muka masih nampak di hadapannya.
+	camfer.scale = Vector3(1.0, 1.0, 0.5)
+	camfer.material_override = bahan_baju_semua
+	badan.add_child(camfer)
 	# Sfera kecil di bahu supaya hujung badan tidak lurus tajam.
 	for sisi in [-1.0, 1.0]:
 		var sfera_bahu := SphereMesh.new()
@@ -945,7 +982,7 @@ func _hayun_lengan_kanan() -> void:
 
 
 ## Kepala anak patung: sfera kulit dengan slot muka, rambut dan baju. Tiada
-## leher; bahagian bawah sfera di 0.88 m masuk 0.03 m ke dalam badan supaya
+## leher; bahagian bawah sfera di 0.895 m masuk 0.015 m ke dalam badan supaya
 ## bersambung. Saiz: 0.32 x 0.37 x 0.335 m.
 ## Semua bahagian anak kepada Badan supaya ikut pusingan dan condong badan,
 ## dan semuanya menghala ke hadapan watak (-Z tempatan), bukan ke kamera.
