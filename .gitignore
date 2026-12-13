@@ -1,0 +1,21 @@
+# Godot 4
+.godot/
+*.import
+*.uid
+
+# Export / build output
+/build/
+/export/
+*.apk
+*.aab
+*.ipa
+*.pck
+*.dmg
+*.exe
+
+# Fail sementara
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
