@@ -113,11 +113,11 @@ var _pegangan_kanan := Transform3D.IDENTITY
 var _pegangan_kiri := Transform3D.IDENTITY
 
 ## Watak ringkas: badan, kaki, kasut, lengan dan kepala berbingkai anak patung.
-## Tiada leher: bahagian bawah kepala masuk 0.015 m ke dalam badan. Tinggi
-## penuh 1.221 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m
-## ke 0.85 m, bahu menirus ke 0.91 m, camfer bulat di 0.90 m, kepala sfera
-## 0.3256 m dari 0.895 m ke 1.221 m. Semua bahagian badan digabung menjadi satu
-## mesh berkulit dengan Skeleton3D; muka dan rambut kekal berasingan.
+## Tiada leher: dagu di 0.895 m masuk sedikit ke dalam camfer badan. Tinggi
+## penuh 1.217 m dari tapak kaki. Badan (pusat pinggul) di 0.69 m; badan 0.47 m
+## ke 0.85 m, bahu menirus ke 0.91 m, camfer bulat di 0.90 m, tengkorak bujur
+## 0.28 m di atas rahang menirus. Semua bahagian badan dan kepala digabung
+## menjadi satu mesh berkulit dengan Skeleton3D; muka dan rambut kekal berasingan.
 const Bahagian := preload("res://scene/watak/bahagian.gd")
 ## Badan: lebar 0.38 m dan 0.22 m dalam di 0.85 m, menirus ke 0.21 m lebar di
 ## 0.91 m, pinggul mengecil ke 0.29 m. Camfer bulat 0.25 m lebar dan 0.09 m
@@ -171,13 +171,31 @@ const NAFAS_MASA := 3.0
 const NAFAS_AYUN := 2.0
 
 
-## Kepala kini 0.88 kali kepala lama: 0.2816 x 0.3256 x 0.2948 m.
-const KEPALA_LEBAR := 0.2816
-const KEPALA_TINGGI := 0.3256
-const KEPALA_DALAM := 0.2948
-## Pusat kepala di 1.058 m: 0.895 m hingga 1.221 m, bawahnya masuk 0.015 m ke
-## dalam badan di 0.91 m.
+## Tengkorak: 0.2816 m lebar, 0.30 m dalam, 0.28 m tinggi. Pusat 1.07 m,
+## diaju 0.008 m ke hadapan supaya belakang kepala tidak bulat penuh.
+const TENGKORAK_LEBAR := 0.2816
+const TENGKORAK_TINGGI := 0.28
+const TENGKORAK_DALAM := 0.30
+## Pusat tengkorak dalam ruang Badan: 1.07 m - 0.69 m = 0.38 m.
+const TENGKORAK_KEDUDUKAN := Vector3(0.0, 0.38, -0.008)
+## Rahang menirus: 0.28 m lebar di atas, 0.20 m lebar di dagu, 0.05 m tinggi,
+## pusat 0.92 m dan diaju 0.012 m ke hadapan. Dagu di 0.895 m.
+const RAHANG_ATAS := 0.14
+const RAHANG_BAWAH := 0.10
+const RAHANG_TINGGI := 0.05
+const RAHANG_KEDUDUKAN := Vector3(0.0, 0.23, -0.012)
+## Titik tulang kepala dan nod pemandu: pusat kepala 1.058 m.
 const KEPALA_KEDUDUKAN := Vector3(0.0, 0.368, 0.0)
+## Muka: separuh depan sfera 0.2816 x 0.3256 x 0.2948 m. Saiz mesh sama
+## seperti kepala lama supaya unjuran PNG tidak berubah; pusatnya di 1.055 m.
+const MUKA_MESH_LEBAR := 0.2816
+const MUKA_MESH_TINGGI := 0.3256
+const MUKA_MESH_DALAM := 0.2948
+## Muka dipotong di bawah 0.94 m supaya rahang kelihatan, dan di atas 1.20 m.
+const MUKA_POTONG_BAWAH := 0.94
+const MUKA_POTONG_ATAS := 1.20
+## Muka duduk 0.003 m di depan permukaan depan tengkorak.
+const MUKA_KEDUDUKAN := Vector3(0.0, 1.055 - 1.058, -0.0127)
 ## Warna kulit kosong pada kepala, disampel daripada face_01.png.
 const WARNA_KULIT := Color8(251, 245, 230)
 ## Kawasan PNG yang diunjurkan ke kepala: separuh lebar 0.2059 m dan separuh
@@ -800,6 +818,10 @@ func _buat_tubuh() -> void:
 	silinder_bawah.height = BADAN_BAHU_PENUH - BADAN_PINGGUL
 	silinder_bawah.radial_segments = 12
 	silinder_bawah.rings = 1
+	# Penutup atas dan bawah tersembunyi di dalam sfera dan bahu; buang penutup
+	# itu untuk jimat poligon.
+	silinder_bawah.cap_top = false
+	silinder_bawah.cap_bottom = false
 	_tambah_bahagian(silinder_bawah,
 		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.579)),
 			Vector3(0.0,
@@ -818,7 +840,7 @@ func _buat_tubuh() -> void:
 	var sfera_perut := SphereMesh.new()
 	sfera_perut.radius = 0.175
 	sfera_perut.height = 0.26
-	sfera_perut.radial_segments = 14
+	sfera_perut.radial_segments = 12
 	sfera_perut.rings = 4
 	_tambah_bahagian(sfera_perut,
 		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.579)),
@@ -831,6 +853,9 @@ func _buat_tubuh() -> void:
 	silinder_bahu.height = BADAN_BAHU - BADAN_BAHU_PENUH
 	silinder_bahu.radial_segments = 12
 	silinder_bahu.rings = 1
+	# Penutup bawah dan atas tersembunyi di dalam badan dan camfer.
+	silinder_bahu.cap_top = false
+	silinder_bahu.cap_bottom = false
 	_tambah_bahagian(silinder_bahu,
 		Transform3D(Basis().scaled(Vector3(1.0, 1.0, 0.579)),
 			Vector3(0.0,
@@ -856,6 +881,27 @@ func _buat_tubuh() -> void:
 		_tambah_bahagian(sfera_bahu,
 			Transform3D(Basis(), Vector3(sisi * 0.17, 0.89 - _letak_badan.y, 0.0)),
 			b_belakang, bahan_baju_semua, kumpulan)
+
+	# Tengkorak: bujur 0.2816 x 0.28 x 0.30 m di 1.07 m. Dalam lebih panjang
+	# daripada lebar supaya kepala tidak bulat seperti bola.
+	var sfera_tengkorak := SphereMesh.new()
+	sfera_tengkorak.radius = TENGKORAK_LEBAR * 0.5
+	sfera_tengkorak.height = TENGKORAK_TINGGI
+	sfera_tengkorak.radial_segments = 12
+	sfera_tengkorak.rings = 5
+	_tambah_bahagian(sfera_tengkorak,
+		Transform3D(Basis().scaled(Vector3(1.0, 1.0,
+			TENGKORAK_DALAM / TENGKORAK_LEBAR)), TENGKORAK_KEDUDUKAN),
+		b_kepala, bahan_kulit, kumpulan)
+	# Rahang menirus: 0.28 m lebar di atas, 0.20 m lebar di dagu, 0.05 m tinggi.
+	var silinder_rahang := CylinderMesh.new()
+	silinder_rahang.top_radius = RAHANG_ATAS
+	silinder_rahang.bottom_radius = RAHANG_BAWAH
+	silinder_rahang.height = RAHANG_TINGGI
+	silinder_rahang.radial_segments = 8
+	silinder_rahang.rings = 1
+	_tambah_bahagian(silinder_rahang,
+		Transform3D(Basis(), RAHANG_KEDUDUKAN), b_kepala, bahan_kulit, kumpulan)
 
 	# Lengan: lengan atas ikut tulang bahu, lengan bawah dan tangan ikut tulang
 	# lengan. Tangan sfera kekal bulat.
@@ -1193,11 +1239,45 @@ func _hayun_lengan_kanan() -> void:
 		HAYUN_BALIK)
 
 
-## Kepala anak patung: sfera kulit dengan slot muka, rambut dan baju. Tiada
-## leher; bahagian bawah sfera di 0.895 m masuk 0.015 m ke dalam badan supaya
-## bersambung. Saiz: 0.2816 x 0.3256 x 0.2948 m.
-## Muka dan rambut guna shader sendiri, jadi ia kekal sebagai nod anak tulang
-## kepala (`BoneAttachment3D`) dan bukan sebahagian mesh gabungan.
+## Muka: separuh depan sfera 0.2816 x 0.3256 x 0.2948 m, dipotong pada garis
+## dagu 0.94 m dan di atas 1.20 m. Koordinat tempatan sama seperti sfera kepala
+## lama, jadi unjuran PNG dalam shader tidak berubah.
+func _mesh_muka() -> ArrayMesh:
+	var rx := MUKA_MESH_LEBAR * 0.5
+	var ry := MUKA_MESH_TINGGI * 0.5
+	var rz := MUKA_MESH_DALAM * 0.5
+	var baris := 8
+	var lajur := 24
+	var th_atas := acos(clampf((MUKA_POTONG_ATAS - 1.055) / ry, -1.0, 1.0))
+	var th_bawah := acos(clampf((MUKA_POTONG_BAWAH - 1.055) / ry, -1.0, 1.0))
+	var titik := PackedVector3Array()
+	var indeks := PackedInt32Array()
+	for i in baris + 1:
+		var theta := lerpf(th_atas, th_bawah, float(i) / baris)
+		var sin_t := sin(theta)
+		var y := ry * cos(theta)
+		for j in lajur + 1:
+			var phi := PI * float(j) / lajur
+			titik.append(Vector3(rx * sin_t * cos(phi), y, -rz * sin_t * sin(phi)))
+	for i in baris:
+		for j in lajur:
+			var a := i * (lajur + 1) + j
+			var b := a + 1
+			var c := a + lajur + 1
+			var d := c + 1
+			indeks.append_array([a, c, b, b, c, d])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = titik
+	arr[Mesh.ARRAY_INDEX] = indeks
+	var muka := ArrayMesh.new()
+	muka.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return muka
+
+
+## Kepala anak patung: tengkorak dan rahang dalam mesh gabungan, muka dan
+## rambut sebagai lapisan shader pada tulang kepala (`BoneAttachment3D`).
+## Dagu di 0.895 m; atas tengkorak 1.21 m; atas rambut 1.217 m.
 func _buat_kepala() -> void:
 	var badan := get_node_or_null("Badan") as Node3D
 	if badan == null or _rangka == null \
@@ -1221,20 +1301,14 @@ func _buat_kepala() -> void:
 	_kepala_mesh.position = Vector3.ZERO
 	_pegang_kepala.add_child(_kepala_mesh)
 
-	# Sfera kepala. Jejari sfera dalam meter supaya shader boleh guna VERTEX
-	# terus; skala z kecil cuma jadikan kepala 0.38 m dalam.
-	var sfera := SphereMesh.new()
-	sfera.radius = KEPALA_LEBAR * 0.5
-	sfera.height = KEPALA_TINGGI
-	sfera.radial_segments = 32
-	sfera.rings = 16
-	var nisbah_dalam := KEPALA_DALAM / KEPALA_LEBAR
+	# Muka hanya menutup depan tengkorak, bukan rahang. Jejari dalam meter supaya
+	# shader boleh guna VERTEX terus.
 	var bahan_muka := _bahan_unjuran("res://shader/muka.gdshader",
 		Bahagian.MUKA, indeks_muka, 1.0)
 	var mesh_kepala := MeshInstance3D.new()
 	mesh_kepala.name = "BentukKepala"
-	mesh_kepala.mesh = sfera
-	mesh_kepala.scale = Vector3(1.0, 1.0, nisbah_dalam)
+	mesh_kepala.mesh = _mesh_muka()
+	mesh_kepala.position = MUKA_KEDUDUKAN
 	if bahan_muka != null:
 		bahan_muka.set_shader_parameter("kulit", WARNA_KULIT)
 		mesh_kepala.material_override = bahan_muka
@@ -1253,14 +1327,17 @@ func _buat_kepala() -> void:
 		bahan_rambut.set_shader_parameter("warna", warna_rambut)
 		bahan_rambut.set_shader_parameter("warna_rambut", WARNA_RAMBUT)
 		var sfera_rambut := SphereMesh.new()
-		sfera_rambut.radius = sfera.radius * RAMBUT_BESAR
-		sfera_rambut.height = sfera.height * RAMBUT_BESAR
+		sfera_rambut.radius = TENGKORAK_LEBAR * 0.5 * RAMBUT_BESAR
+		sfera_rambut.height = TENGKORAK_TINGGI * RAMBUT_BESAR
 		sfera_rambut.radial_segments = 32
 		sfera_rambut.rings = 16
 		var mesh_rambut := MeshInstance3D.new()
 		mesh_rambut.name = "Rambut"
 		mesh_rambut.mesh = sfera_rambut
-		mesh_rambut.scale = Vector3(1.0, 1.0, nisbah_dalam)
+		# Pusat rambut ikut pusat tengkorak 1.07 m, bukan pusat muka.
+		mesh_rambut.position = Vector3(0.0, 0.012, -0.008)
+		mesh_rambut.scale = Vector3(1.0, 1.0,
+			TENGKORAK_DALAM / TENGKORAK_LEBAR)
 		mesh_rambut.material_override = bahan_rambut
 		mesh_rambut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_kepala_mesh.add_child(mesh_rambut)

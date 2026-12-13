@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_back;
+render_mode unshaded, cull_disabled;
 
 // Unjuran depan: tekstur muka dipetakan ikut kedudukan tempatan vertex pada
 // sfera kepala, bukan ikut UV mesh. Jadi muka melengkung bersama kepala dan
