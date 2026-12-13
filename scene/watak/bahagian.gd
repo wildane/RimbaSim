@@ -12,9 +12,9 @@ const MUKA: Array[String] = [
 const RAMBUT: Array[String] = [
 	"res://assets/rambut/hair_01.png",
 ]
-## Baju diunjurkan pada badan silinder (0.34 x 0.40 m).
+## Baju: tekstur belang dibalut penuh pada badan silinder.
 const BAJU: Array[String] = [
-	"res://assets/baju/baju_01.png",
+	"res://assets/baju/baju_belang.png",
 ]
 ## Seluar: warna purata PNG dipakai sebagai warna pejal kaki.
 const SELUAR: Array[String] = [

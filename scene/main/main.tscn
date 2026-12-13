@@ -24,7 +24,7 @@ roughness = 0.95
 [sub_resource type="CylinderMesh" id="CylinderMesh_badan"]
 top_radius = 0.19
 bottom_radius = 0.145
-height = 0.38
+height = 0.44
 radial_segments = 16
 rings = 1
 
@@ -106,7 +106,7 @@ surface_material_override/0 = SubResource("Material_tanah")
 script = ExtResource("1_pemain")
 
 [node name="Badan" type="Node3D" parent="Watak/Pemain"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
 [node name="BentukBadan" type="MeshInstance3D" parent="Watak/Pemain/Badan"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, 0, 0)
@@ -125,7 +125,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, 0)
 script = ExtResource("1_pemain")
 
 [node name="Badan" type="Node3D" parent="Watak/Pemain2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
 [node name="BentukBadan" type="MeshInstance3D" parent="Watak/Pemain2/Badan"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, 0, 0)
@@ -145,7 +145,7 @@ script = ExtResource("4_npc")
 kerosakan = 5.0
 
 [node name="Badan" type="Node3D" parent="Watak/Npc1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
 [node name="BentukBadan" type="MeshInstance3D" parent="Watak/Npc1/Badan"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, 0, 0)
@@ -165,7 +165,7 @@ script = ExtResource("4_npc")
 kerosakan = 5.0
 
 [node name="Badan" type="Node3D" parent="Watak/Npc2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
 [node name="BentukBadan" type="MeshInstance3D" parent="Watak/Npc2/Badan"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, 0, 0)
@@ -185,7 +185,7 @@ script = ExtResource("4_npc")
 kerosakan = 5.0
 
 [node name="Badan" type="Node3D" parent="Watak/Npc3"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
 
 [node name="BentukBadan" type="MeshInstance3D" parent="Watak/Npc3/Badan"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.579, 0, 0, 0)
